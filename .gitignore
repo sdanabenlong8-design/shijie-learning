@@ -1,0 +1,16 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 测试与临时文件
+shots/
+scripts/.*
+*.log
+
+# 工作区内部数据
+.workbuddy/
+.workbuddy-ai/
+
+# 系统文件
+.DS_Store
+Thumbs.db
