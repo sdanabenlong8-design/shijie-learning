@@ -47,8 +47,8 @@ function toneColor(tone: string): string {
   return '#c8c3b6'
 }
 
-function moduleAverages(stat: SubjectStat, stage: 'primary' | 'senior'): { module: string; score: number | null; count: number }[] {
-  return modulesOfStage(stat.subject, stage).map((module) => {
+function moduleAverages(stat: SubjectStat): { module: string; score: number | null; count: number }[] {
+  return modulesOfStage(stat.subject, 'senior').map((module) => {
     const list = stat.kps.filter((k) => k.kp.module === module && k.hasData)
     return {
       module,
@@ -88,7 +88,7 @@ export default function Insights({ subject, onSubjectChange, onOpenLesson, onSta
   const selectedStat: KpStat = stat.kps.find((k) => k.kp.id === selectedKpId) ?? stat.kps[0]
   const diagnosis = diagnoseKp(selectedStat)
   const narrative = subjectNarrative(stat)
-  const modules = moduleAverages(stat, stage)
+  const modules = moduleAverages(stat)
   const daily = useMemo(() => getDailyStats(data.attempts, range, subject), [data.attempts, range, subject])
   const trendPoints = daily.map((day) => ({
     label: range === 7 ? day.label : `${new Date(day.date).getMonth() + 1}/${new Date(day.date).getDate()}`,

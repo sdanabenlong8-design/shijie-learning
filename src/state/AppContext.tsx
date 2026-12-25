@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppState, Attempt, BackupFile, Profile, SessionSummary, Stage, WrongQuestion } from '../types'
-import { createEmptyState, createSeedState } from '../lib/seed'
+import { createSeedState } from '../lib/seed'
 import { scopeDataByStage } from '../lib/analytics'
-import { normalizeProfileGrade, stageOfGrade } from '../data/subjects'
-import { stageOfKp } from '../data/curriculum'
+import { normalizeProfileGrade } from '../data/subjects'
+import { KP_MAP } from '../data/curriculum'
 import { clearImages, getAllImages, removeImages, saveImage } from '../lib/imageStore'
 import { getSwUpdateState, subscribeSwUpdate } from '../lib/swUpdate'
 import { dayOffset, uid } from '../lib/utils'
@@ -26,9 +26,9 @@ export type NewWrongInput = Pick<
   Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'reflection' | 'source' | 'imageDataUrl'>>
 
 interface AppContextValue {
-  /** 已按当前学段过滤后的数据（小学与高中互不干扰） */
+  /** 当前高中四科学习数据 */
   data: AppState
-  /** 当前学段 */
+  /** 当前学段（固定为高中） */
   stage: Stage
   addWrongs: (inputs: NewWrongInput[]) => WrongQuestion[]
   updateWrong: (id: string, patch: Partial<WrongQuestion>) => void
@@ -43,7 +43,7 @@ interface AppContextValue {
   updateProfile: (profile: Profile) => void
   resetSeed: () => void
   clearAll: () => void
-  /** 导出全部学习数据（含两个学段和错题图片） */
+  /** 导出全部学习数据（含错题图片） */
   exportBackup: () => Promise<BackupFile>
   /** 从备份文件恢复，覆盖当前全部数据 */
   importBackup: (payload: unknown) => Promise<{ ok: boolean; message: string }>
@@ -60,10 +60,39 @@ const AppContext = createContext<AppContextValue | null>(null)
 
 function normalizeProfile(profile?: Partial<Profile>): Profile {
   const childName = (profile?.childName ?? '').trim() || '小树'
-  const rawStage = profile?.stage
-  const stage: Stage = rawStage === 'senior' || rawStage === 'primary' ? rawStage : stageOfGrade(profile?.grade ?? '')
-  const grade = normalizeProfileGrade(stage, profile?.grade ?? '')
-  return { childName, grade, stage }
+  const grade = normalizeProfileGrade('senior', profile?.grade ?? '')
+  return { childName, grade, stage: 'senior' }
+}
+
+/** 过滤已移除的小学考点数据，保留所有有效高中四科记录 */
+function migrateToSenior(parsed: {
+  profile?: Partial<Profile>
+  wrongs: WrongQuestion[]
+  attempts: Attempt[]
+  sessions: SessionSummary[]
+  seededAt?: number
+}): AppState {
+  const wrongs = parsed.wrongs.filter((w) => w && Boolean(KP_MAP[w.kpId]))
+  const attempts = parsed.attempts.filter((a) => a && Boolean(KP_MAP[a.kpId]))
+  const sessions = parsed.sessions.filter((s) => s && (s.kpId === 'mixed' || Boolean(KP_MAP[s.kpId])))
+  const hadLegacy =
+    wrongs.length !== parsed.wrongs.length ||
+    attempts.length !== parsed.attempts.length ||
+    sessions.length !== parsed.sessions.length
+  const profile = normalizeProfile(parsed.profile)
+  // 若旧存档里全是已移除的小学示例数据，平滑切到高中四科示例并保留昵称
+  if (hadLegacy && !wrongs.length && !attempts.length && parsed.wrongs.length > 0) {
+    const seed = createSeedState()
+    return { ...seed, profile }
+  }
+  return {
+    version: 1,
+    profile,
+    wrongs,
+    attempts,
+    sessions,
+    seededAt: parsed.seededAt,
+  }
 }
 
 /** 写入 localStorage 前把图片剥离出去（图片单独存 IndexedDB） */
@@ -87,14 +116,13 @@ function loadInitialState(): AppState {
     if (!parsed || !Array.isArray(parsed.wrongs) || !Array.isArray(parsed.attempts) || !Array.isArray(parsed.sessions)) {
       return createSeedState()
     }
-    return {
-      version: 1,
-      profile: normalizeProfile(parsed.profile),
+    return migrateToSenior({
+      profile: parsed.profile,
       wrongs: parsed.wrongs,
       attempts: parsed.attempts,
       sessions: parsed.sessions,
       seededAt: parsed.seededAt,
-    }
+    })
   } catch {
     return createSeedState()
   }
@@ -103,13 +131,11 @@ function loadInitialState(): AppState {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [fullData, setData] = useState<AppState>(loadInitialState)
   const [toast, setToast] = useState<ToastMessage | null>(null)
-  const stage: Stage = fullData.profile.stage ?? 'primary'
+  const stage: Stage = 'senior'
   const data = useMemo(() => scopeDataByStage(fullData, stage), [fullData, stage])
   const storageWarned = useRef(false)
-  /** 已经同步到 IndexedDB 的图片（id -> dataUrl），避免每次改动都重复写入 */
   const savedImages = useRef<Map<string, string>>(new Map())
 
-  // 启动后从 IndexedDB 把错题图片补回内存（localStorage 里不存图片）
   useEffect(() => {
     let cancelled = false
     getAllImages()
@@ -128,9 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return changed ? { ...prev, wrongs } : prev
         })
       })
-      .catch(() => {
-        // 浏览器不支持或禁用了 IndexedDB 时忽略，文字数据仍然可用
-      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
@@ -150,7 +174,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // 图片同步到 IndexedDB：新增或变化的写入，已删除的清理
     const saved = savedImages.current
     const present = new Set<string>()
     for (const wrong of fullData.wrongs) {
@@ -192,7 +215,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const dismissToast = useCallback(() => setToast(null), [])
 
-  // 监听 Service Worker 新版本（发现新版时在顶部提示用户刷新）
   const [needRefresh, setNeedRefresh] = useState(false)
   useEffect(() => subscribeSwUpdate(setNeedRefresh), [])
   const update = useMemo(() => getSwUpdateState(), [needRefresh])
@@ -281,22 +303,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetSeed = useCallback(() => {
     setData(createSeedState())
-    setToast({ id: uid('toast'), message: '已恢复为“小树 · 五年级”示例学习档案（小学学段）。', tone: 'info' })
+    setToast({ id: uid('toast'), message: '已恢复为“小树 · 高一”四科示例学习档案。', tone: 'info' })
   }, [])
 
   const clearAll = useCallback(() => {
-    setData((prev) => {
-      const currentStage = prev.profile.stage ?? 'primary'
-      return {
-        ...prev,
-        wrongs: prev.wrongs.filter((w) => stageOfKp(w.kpId) !== currentStage),
-        attempts: prev.attempts.filter((a) => stageOfKp(a.kpId) !== currentStage),
-        sessions: prev.sessions.filter((s) => stageOfKp(s.kpId) !== currentStage),
-      }
-    })
-    const label = stage === 'senior' ? '高中' : '小学'
-    setToast({ id: uid('toast'), message: `已清空${label}学段的学习数据，可以从第一道错题开始。`, tone: 'info' })
-  }, [stage])
+    setData((prev) => ({
+      ...prev,
+      wrongs: [],
+      attempts: [],
+      sessions: [],
+    }))
+    setToast({ id: uid('toast'), message: '已清空学习数据，可以从第一道错题开始。', tone: 'info' })
+  }, [])
 
   const exportBackup = useCallback(async (): Promise<BackupFile> => {
     const images = await getAllImages().catch(() => ({}) as Record<string, string>)
@@ -327,14 +345,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ) {
       return { ok: false, message: '备份文件格式不正确，无法导入。' }
     }
-    const next: AppState = {
-      version: 1,
-      profile: normalizeProfile(candidate.profile),
+    const next = migrateToSenior({
+      profile: candidate.profile,
       wrongs: candidate.wrongs,
       attempts: candidate.attempts,
       sessions: candidate.sessions,
       seededAt: candidate.seededAt,
-    }
+    })
     const entries = next.wrongs.filter((wrong) => wrong.imageDataUrl)
     try {
       await clearImages()

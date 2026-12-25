@@ -116,11 +116,13 @@ try {
   log('PWA manifest linked and service worker active', manifestHref.includes('manifest.json') && swState === 'active', `manifest=${manifestHref.slice(0, 60)} sw=${swState}`)
   log('first screen loads no PDF/OCR heavy assets', heavyRequests.length === 0, `requests=${heavyRequests.length}`)
 
-  // 1. Dashboard
+  // 1. Dashboard (Senior 4 subjects)
   const bodyText = await page.locator('body').innerText()
-  log('dashboard renders', bodyText.includes('拾阶') && bodyText.includes('今日学习路线'), `text length ${bodyText.length}`)
+  const subjCards = await page.locator('.subject-card').count()
+  const hasStageSwitcher = await page.locator('.side-stage .seg-btn').count()
+  log('dashboard renders senior 4 subjects', bodyText.includes('拾阶') && bodyText.includes('今日学习路线') && bodyText.includes('物理') && bodyText.includes('江苏 · 南京') && subjCards === 4 && hasStageSwitcher === 0, `cards=${subjCards} stageSwitcher=${hasStageSwitcher} text=${bodyText.length}`)
   const s0 = await state(page)
-  log('seed state loaded', !!s0 && s0.wrongs.length === 13, `wrongs=${s0?.wrongs?.length} attempts=${s0?.attempts?.length} sessions=${s0?.sessions?.length}`)
+  log('seed state loaded', !!s0 && s0.wrongs.length === 14 && s0.profile.stage === 'senior' && s0.wrongs.some((w) => w.subject === 'physics'), `wrongs=${s0?.wrongs?.length} attempts=${s0?.attempts?.length} sessions=${s0?.sessions?.length} stage=${s0?.profile?.stage}`)
   await page.screenshot({ path: path.join(shots, '01-dashboard.png'), fullPage: true })
 
   // 2. Wrong book
@@ -164,22 +166,30 @@ try {
   await page.waitForTimeout(200)
   log('wrong book filters by reason/difficulty and sorts', reasonFiltered > 0 && reasonFiltered <= totalBeforeFilter && diffFiltered > 0 && diffFiltered <= totalBeforeFilter && firstStars > 0, `total=${totalBeforeFilter} reason=${reasonFiltered} diff2=${diffFiltered}`)
 
-  // 4. Import single
+  // 4. Import single (physics kinematics auto-match)
   await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
   await page.waitForSelector('.import-tabs')
   await page.waitForTimeout(200)
+  const importNote0 = await page.locator('.import-stage-note').innerText()
+  await page.locator('.modal').getByRole('button', { name: '物理', exact: true }).click()
+  await page.waitForTimeout(150)
+  const kpOptionValues0 = await page.locator('#import-kp option').evaluateAll((els) => els.map((el) => el.value))
+  log('import modal scoped to senior 4-subject kps', importNote0.includes('高中') && importNote0.includes('物理') && kpOptionValues0.length === 10 && kpOptionValues0.includes('sphy-kinematics') && !kpOptionValues0.includes('math-word'), `options=${kpOptionValues0.length}`)
   await page.screenshot({ path: path.join(shots, '04-import-single.png') })
-  await page.locator('textarea[placeholder^="例如：一本故事书"]').fill('计算：3/8 + 1/8 = ____（结果化成最简分数）')
-  await page.locator('#import-correct').fill('1/2')
-  await page.locator('#import-student').fill('4/8')
+  await page.locator('#import-stem').fill('汽车以 15 m/s 刹车，加速度大小 3 m/s²，则 6 s 内的位移为____ m')
+  await page.waitForTimeout(200)
+  const autoKp0 = await page.locator('#import-kp').inputValue()
+  log('single import auto-matches physics kp', autoKp0 === 'sphy-kinematics', `kp=${autoKp0}`)
+  await page.locator('#import-correct').fill('37.5')
+  await page.locator('#import-student').fill('36')
   await page.getByRole('button', { name: '审题失误' }).first().click().catch(() => {})
   await page.getByRole('button', { name: /保存并分析/ }).click()
   await page.waitForTimeout(600)
   const s1 = await state(page)
-  log('single import saved', s1.wrongs.length === 14, `wrongs=${s1.wrongs.length}`)
+  log('single import saved', s1.wrongs.length === 15, `wrongs=${s1.wrongs.length}`)
   await page.screenshot({ path: path.join(shots, '05-after-single-import.png') })
 
-  // 5. Import batch
+  // 5. Import batch (4-subject example)
   await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
   await page.waitForSelector('.import-tabs')
   await page.getByRole('tab', { name: /批量粘贴/ }).click()
@@ -194,13 +204,13 @@ try {
     await page.waitForTimeout(700)
   }
   const s2 = await state(page)
-  log('batch import saved', s2.wrongs.length > beforeBatch, `before=${beforeBatch} after=${s2.wrongs.length} btn="${batchLabel}"`)
+  log('batch import saved 4 subjects', s2.wrongs.length === beforeBatch + 4 && s2.wrongs.some((w) => w.kpId === 'sphy-kinematics' && w.correctAnswer === '6'), `before=${beforeBatch} after=${s2.wrongs.length} btn="${batchLabel}"`)
   await page.screenshot({ path: path.join(shots, '07-after-batch-import.png') })
 
   // 5b. Dedupe detection (single + batch skip)
   await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
   await page.waitForSelector('.import-tabs')
-  await page.locator('#import-stem').fill('计算：3/8 + 1/8 = ____（结果化成最简分数）')
+  await page.locator('#import-stem').fill('汽车以 15 m/s 刹车，加速度大小 3 m/s²，则 6 s 内的位移为____ m')
   await page.waitForTimeout(200)
   const singleDupText = await page.locator('.dup-alert').innerText().catch(() => '')
   await page.getByRole('tab', { name: /批量粘贴/ }).click()
@@ -213,23 +223,28 @@ try {
     await page.waitForTimeout(200)
   }
   const batchItemsAfterSkip = await page.locator('.batch-item').count()
-  log('import detects duplicates and supports one-click skip', singleDupText.includes('疑似重复') && batchDupCountBefore === 3 && batchItemsAfterSkip === 0, `singleDup=${singleDupText.includes('疑似重复')} batchDup=${batchDupCountBefore} afterSkip=${batchItemsAfterSkip}`)
+  log('import detects duplicates and supports one-click skip', singleDupText.includes('疑似重复') && batchDupCountBefore === 4 && batchItemsAfterSkip === 0, `singleDup=${singleDupText.includes('疑似重复')} batchDup=${batchDupCountBefore} afterSkip=${batchItemsAfterSkip}`)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
-  // 6. Insights
+  // 6. Insights (4 subjects including physics)
   await page.locator('.side-nav-item', { hasText: '学情分析' }).click()
   await page.waitForTimeout(500)
   const insText = await page.locator('.app-content').innerText()
-  log('insights renders', insText.includes('板块掌握地图') && insText.includes('考点诊断'), insText.slice(0, 60).replace(/\n/g, ' / '))
+  log('insights renders', insText.includes('板块掌握地图') && insText.includes('考点诊断') && insText.includes('物理'), insText.slice(0, 60).replace(/\n/g, ' / '))
   await page.screenshot({ path: path.join(shots, '08-insights.png'), fullPage: true })
-  // switch to chinese and english
+  // switch to chinese, english, physics
   for (const name of ['语文', '英语']) {
-    const tab = page.locator('.app-content').getByRole('button', { name: new RegExp(name) }).first()
+    const tab = page.locator('.app-content').getByRole('tab', { name: new RegExp(name) }).first()
     await tab.click().catch(() => {})
     await page.waitForTimeout(400)
   }
   await page.screenshot({ path: path.join(shots, '09-insights-english.png'), fullPage: true })
+  await page.locator('.app-content').getByRole('tab', { name: /物理/ }).first().click()
+  await page.waitForTimeout(400)
+  const insPhyText = await page.locator('.app-content').innerText()
+  log('insights physics tab renders', insPhyText.includes('运动与力学') && insPhyText.includes('物理由江苏省自主命题'), insPhyText.slice(0, 70).replace(/\n/g, ' / '))
+  await page.screenshot({ path: path.join(shots, '09b-insights-physics.png'), fullPage: true })
 
   // 7. Lessons
   await page.locator('.side-nav-item', { hasText: '专项突破' }).click()
@@ -393,7 +408,7 @@ try {
   // 8b. Similar practice started from a wrong-question detail (choice questions, try answers)
   await page.locator('.side-nav-item', { hasText: '错题本' }).click()
   await page.waitForSelector('.wrong-card')
-  await page.locator('.search-input input, input[placeholder^="搜索题目"]').first().fill('错别字')
+  await page.locator('.search-input input, input[placeholder^="搜索题目"]').first().fill('语病')
   await page.waitForTimeout(400)
   const foundCards = await page.locator('.wrong-card').count()
   if (foundCards > 0) {
@@ -543,124 +558,23 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(shots, '19-profile.png') })
   const profText = await page.locator('.modal').innerText()
-  log('profile modal shows local data notice', profText.includes('本地离线版') && profText.includes('清空全部学习数据'), '')
+  log('profile modal shows local data notice and no stage toggle', profText.includes('本地离线版') && profText.includes('清空全部学习数据') && profText.includes('物理四科共 35 个核心考点') && !profText.includes('小学（三年级'), '')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
-  // 10b. Senior stage (Jiangsu · Nanjing)
-  const isSeniorKp = (kpId) => kpId.startsWith('smath-') || kpId.startsWith('schn-') || kpId.startsWith('seng-')
-  await page.locator('.side-stage .seg-btn', { hasText: '高中' }).click()
-  await page.waitForTimeout(600)
-  const sSenior0 = await state(page)
-  log('switch to senior stage', sSenior0.profile.stage === 'senior' && sSenior0.profile.grade === '高一', `stage=${sSenior0.profile.stage} grade=${sSenior0.profile.grade}`)
-  const seniorHome = await page.locator('body').innerText()
-  log('senior dashboard shows region and empty state', seniorHome.includes('江苏 · 南京') && seniorHome.includes('高中') && seniorHome.includes('错题本还是空的'), '')
-  await page.screenshot({ path: path.join(shots, '23-senior-dashboard-empty.png'), fullPage: true })
-
-  // senior single import
-  await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
-  await page.waitForSelector('.import-tabs')
-  await page.waitForTimeout(200)
-  const importNote = await page.locator('.import-stage-note').innerText()
-  const kpOptionValues = await page.locator('#import-kp option').evaluateAll((els) => els.map((el) => el.value))
-  log('senior import modal scoped to senior kps', importNote.includes('高中') && kpOptionValues.includes('smath-set') && !kpOptionValues.includes('math-word'), `options=${kpOptionValues.length}`)
-  await page.locator('#import-stem').fill('已知集合 A＝{1,2,3}，B＝{2,3,4}，则 A∩B 中元素的个数为____')
-  await page.waitForTimeout(200)
-  const autoKp = await page.locator('#import-kp').inputValue()
-  log('senior import auto-matches kp', autoKp === 'smath-set', `kp=${autoKp}`)
-  await page.locator('#import-correct').fill('2')
-  await page.locator('#import-student').fill('3')
-  await page.screenshot({ path: path.join(shots, '24-senior-import.png') })
-  await page.getByRole('button', { name: /保存并分析/ }).click()
-  await page.waitForTimeout(600)
-  const sSenior1 = await state(page)
-  const seniorWrongs1 = sSenior1.wrongs.filter((w) => isSeniorKp(w.kpId))
-  log('senior single import saved', seniorWrongs1.length === 1 && seniorWrongs1[0].kpId === 'smath-set' && sSenior1.wrongs.length === s2.wrongs.length + 1, `senior=${seniorWrongs1.length} total=${sSenior1.wrongs.length}`)
-
-  // senior batch import
-  await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
-  await page.waitForSelector('.import-tabs')
-  await page.getByRole('tab', { name: /批量粘贴/ }).click()
-  const seniorBatch = [
-    '【数学】已知椭圆 x²/25＋y²/9＝1，则离心率 e＝____',
-    '我的答案：3/5',
-    '正确答案：4/5',
-    '错误原因：概念不清',
-    '---',
-    '【英语】The book ____ I borrowed yesterday is interesting.（用定语从句关系词填空）',
-    '我的答案：who',
-    '正确答案：which',
-    '错误原因：概念不清',
-  ].join('\n')
-  await page.locator('#batch-text').fill(seniorBatch)
-  await page.waitForTimeout(400)
-  const seniorBatchBtn = page.getByRole('button', { name: /导入 \d+ 道错题/ })
-  const seniorBatchLabel = await seniorBatchBtn.innerText().catch(() => '')
-  await page.screenshot({ path: path.join(shots, '25-senior-batch.png') })
-  if (seniorBatchLabel) { await seniorBatchBtn.click(); await page.waitForTimeout(700) }
-  const sSenior2 = await state(page)
-  const seniorWrongs2 = sSenior2.wrongs.filter((w) => isSeniorKp(w.kpId))
-  log('senior batch import saved', seniorWrongs2.length === 3 && seniorWrongs2.some((w) => w.kpId === 'smath-conic') && seniorWrongs2.some((w) => w.kpId === 'seng-clause'), `btn="${seniorBatchLabel}" senior=${seniorWrongs2.length} kps=${seniorWrongs2.map((w) => w.kpId).join(',')}`)
-
-  // senior insights
-  await page.locator('.side-nav-item', { hasText: '学情分析' }).click()
-  await page.waitForTimeout(500)
-  const senIns = await page.locator('.app-content').innerText()
-  log('senior insights renders with region', senIns.includes('江苏 · 南京') && senIns.includes('高中') && senIns.includes('板块掌握地图'), senIns.slice(0, 70).replace(/\n/g, ' / '))
-  await page.screenshot({ path: path.join(shots, '26-senior-insights.png'), fullPage: true })
-
-  // senior lessons & practice
+  // 10b. Verify physics lesson candidate & senior textbook label
+  const isSeniorKp = (kpId) => kpId.startsWith('smath-') || kpId.startsWith('schn-') || kpId.startsWith('seng-') || kpId.startsWith('sphy-')
   await page.locator('.side-nav-item', { hasText: '专项突破' }).click()
   await page.waitForTimeout(500)
-  const senLessonText = await page.locator('.app-content').innerText()
-  const lessonHeroTitle = await page.locator('.lesson-hero h2').innerText()
-  const senCandidates = await page.locator('.candidate-item').allInnerTexts()
-  log('senior lessons show senior kp and textbook', senLessonText.includes('江苏 · 南京') && senLessonText.includes('苏教版（2019）') && senCandidates.length >= 5, `hero="${lessonHeroTitle}" candidates=${senCandidates.length}`)
-  await page.screenshot({ path: path.join(shots, '27-senior-lessons.png'), fullPage: true })
-  await page.locator('.lesson-tab', { hasText: '例题拆解' }).click()
-  await page.waitForTimeout(300)
-  for (let i = 0; i < 8; i++) {
-    if (await page.locator('.example-answer').count()) break
-    const reveal = page.locator('.example-actions button.btn-primary').first()
-    if (await reveal.count()) { await reveal.click(); await page.waitForTimeout(250) } else break
-  }
-  const senAnswerShown = await page.locator('.example-answer').count()
-  await page.locator('.lesson-tab', { hasText: '引导练习' }).click()
-  await page.waitForTimeout(300)
-  const sBeforeSeniorPractice = await state(page)
-  await page.getByRole('button', { name: /开始引导练习/ }).first().click()
-  await page.waitForTimeout(600)
-  const senInPractice = await page.locator('.practice-card').count()
-  log('senior lesson example and practice start', senAnswerShown > 0 && senInPractice > 0, `answer=${senAnswerShown} practice=${senInPractice}`)
-  await page.screenshot({ path: path.join(shots, '28-senior-practice.png') })
-  if (senInPractice > 0) {
-    for (let guard = 0; guard < 14; guard++) {
-      if (await page.locator('.result-hero').count()) break
-      const skip = page.locator('.answer-actions button', { hasText: /看解析/ }).first()
-      if (!(await skip.count())) break
-      await skip.click()
-      await page.waitForTimeout(300)
-      const nextBtn = page.locator('.feedback-actions button', { hasText: /下一题|完成练习/ }).first()
-      if (!(await nextBtn.count())) break
-      await nextBtn.click()
-      await page.waitForTimeout(350)
-    }
+  const phyCand = page.locator('.candidate-item', { hasText: /匀变速|静电场|动量|受力分析/ }).first()
+  if (await phyCand.count()) {
+    await phyCand.click()
     await page.waitForTimeout(400)
-    const sAfterSeniorPractice = await state(page)
-    const newAttempts = sAfterSeniorPractice.attempts.slice(sBeforeSeniorPractice.attempts.length)
-    const seniorAttempts = newAttempts.filter((a) => isSeniorKp(a.kpId))
-    log('senior practice records senior attempts', seniorAttempts.length >= 3 && seniorAttempts.length === newAttempts.length, `attempts=${newAttempts.length} senior=${seniorAttempts.length} kps=${Array.from(new Set(newAttempts.map((a) => a.kpId))).join(',')}`)
-    await page.screenshot({ path: path.join(shots, '29-senior-result.png'), fullPage: true })
-    const backBtn = page.getByRole('button', { name: /回到专项突破|回到错题本/ }).first()
-    if (await backBtn.count()) { await backBtn.click(); await page.waitForTimeout(500) }
   }
-
-  // senior wrong book isolation
-  await page.locator('.side-nav-item', { hasText: '错题本' }).click()
-  await page.waitForTimeout(500)
-  const senCards = await page.locator('.wrong-card').count()
-  log('senior wrong book isolates senior data', senCards === 3, `cards=${senCards}`)
-  await page.screenshot({ path: path.join(shots, '30-senior-wrongbook.png'), fullPage: true })
+  const phyLessonText = await page.locator('.app-content').innerText()
+  log('lessons support physics kp with textbook label', phyLessonText.includes('江苏 · 南京') && phyLessonText.includes('人教版（2019）') && phyLessonText.includes('物理'), phyLessonText.slice(0, 80).replace(/\n/g, ' / '))
+  await page.screenshot({ path: path.join(shots, '27-senior-lessons-physics.png'), fullPage: true })
+  const sBeforeFiles = await state(page)
 
   // 10c. File import: image OCR / PDF / Word
   const openFileTab = async () => {
@@ -822,23 +736,15 @@ try {
   await page.waitForTimeout(400)
 
   const sAfterFiles = await state(page)
+  const expectedTotalAfterFiles = sBeforeFiles.wrongs.length + 13
   const seniorTotalAfterFiles = sAfterFiles.wrongs.filter((w) => isSeniorKp(w.kpId)).length
-  log('file imports keep senior data isolated', seniorTotalAfterFiles === 16 && sAfterFiles.wrongs.length === s2.wrongs.length + 16, `senior=${seniorTotalAfterFiles} total=${sAfterFiles.wrongs.length}`)
+  log('file imports add 13 senior wrongs cleanly', seniorTotalAfterFiles === expectedTotalAfterFiles && sAfterFiles.wrongs.length === expectedTotalAfterFiles, `senior=${seniorTotalAfterFiles} total=${sAfterFiles.wrongs.length} expected=${expectedTotalAfterFiles}`)
 
-  // switch back to primary: both stages preserved
-  await page.locator('.side-stage .seg-btn', { hasText: '小学' }).click()
-  await page.waitForTimeout(600)
-  const sBackPrimary = await state(page)
-  const primaryWrongsAfter = sBackPrimary.wrongs.filter((w) => !isSeniorKp(w.kpId))
-  log('switch back to primary keeps both stages', sBackPrimary.profile.stage === 'primary' && sBackPrimary.profile.grade === '五年级' && primaryWrongsAfter.length === s2.wrongs.length && sBackPrimary.wrongs.length === s2.wrongs.length + 16, `stage=${sBackPrimary.profile.stage} grade=${sBackPrimary.profile.grade} primary=${primaryWrongsAfter.length} total=${sBackPrimary.wrongs.length}`)
-  await page.locator('.side-stage .seg-btn', { hasText: '高中' }).click()
-  await page.waitForTimeout(600)
   await page.locator('.side-nav-item', { hasText: '错题本' }).click()
   await page.waitForTimeout(500)
-  const sBackSenior = await state(page)
-  const seniorBackCards = await page.locator('.wrong-card').count()
-  const seniorBackTotal = sBackSenior.wrongs.filter((w) => isSeniorKp(w.kpId)).length
-  log('switch back to senior keeps senior data', sBackSenior.profile.stage === 'senior' && seniorBackCards === 8 && seniorBackTotal === 16, `stage=${sBackSenior.profile.stage} cards=${seniorBackCards} seniorTotal=${seniorBackTotal}`)
+  const totalCardsAfterFiles = await page.locator('.wrong-card').count()
+  const navBadge = await page.locator('.side-nav-item', { hasText: '错题本' }).innerText()
+  log('wrong book shows imported senior wrongs (paginated)', totalCardsAfterFiles === 8 && /\d+/.test(navBadge), `pageCards=${totalCardsAfterFiles} total=${expectedTotalAfterFiles}`)
 
   // 11. Desktop overflow check
   const overflowDesktop = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
@@ -850,7 +756,7 @@ try {
   await page.waitForTimeout(300)
   const sReload = await state(page)
   const seniorReload = sReload ? sReload.wrongs.filter((w) => isSeniorKp(w.kpId)).length : -1
-  log('state persists after reload', sReload && sReload.wrongs.length === sSenior2.wrongs.length + 13 && sReload.profile.stage === 'senior' && seniorReload === 16, `wrongs=${sReload?.wrongs?.length} stage=${sReload?.profile?.stage} senior=${seniorReload}`)
+  log('state persists after reload', sReload && sReload.wrongs.length === expectedTotalAfterFiles && sReload.profile.stage === 'senior' && seniorReload === expectedTotalAfterFiles, `wrongs=${sReload?.wrongs?.length} stage=${sReload?.profile?.stage} senior=${seniorReload}`)
 
   // 12b. Images live in IndexedDB (not localStorage) and are restored into the UI after reload
   const imgsReload = await idbImages(page)
@@ -890,13 +796,13 @@ try {
   const backupTip = await page.locator('.backup-tip').innerText()
   log('backup section shows migration guidance and last backup time', backupTip.includes('换设备迁移') && backupTip.includes('上次导出'), backupTip.slice(0, 70))
 
-  // clear current (senior) stage data, then restore from backup
+  // clear all senior data, then restore from backup
   await page.locator('.danger-zone button', { hasText: '清空数据' }).click()
   await page.locator('.danger-zone button', { hasText: '确认清空' }).click()
   await page.waitForTimeout(700)
   const sAfterClear = await state(page)
   const seniorAfterClear = sAfterClear.wrongs.filter((w) => isSeniorKp(w.kpId)).length
-  log('clear current stage before restore', seniorAfterClear === 0 && sAfterClear.wrongs.length === sReload.wrongs.length - 16, `senior=${seniorAfterClear} total=${sAfterClear.wrongs.length}`)
+  log('clear data before restore', seniorAfterClear === 0 && sAfterClear.wrongs.length === 0, `senior=${seniorAfterClear} total=${sAfterClear.wrongs.length}`)
 
   await page.locator('.profile-btn').first().click()
   await page.waitForSelector('.modal')
@@ -909,7 +815,7 @@ try {
   const sAfterRestore = await state(page)
   const imgsAfterRestore = await idbImages(page)
   const seniorAfterRestore = sAfterRestore.wrongs.filter((w) => isSeniorKp(w.kpId)).length
-  log('backup import restores all data and images', sAfterRestore.wrongs.length === sReload.wrongs.length && seniorAfterRestore === 16 && sAfterRestore.attempts.length === sReload.attempts.length && sAfterRestore.sessions.length === sReload.sessions.length && Object.keys(imgsAfterRestore).length === 4 && confirmText.includes('道错题'), `wrongs=${sAfterRestore.wrongs.length} senior=${seniorAfterRestore} attempts=${sAfterRestore.attempts.length} idb=${Object.keys(imgsAfterRestore).length}`)
+  log('backup import restores all data and images', sAfterRestore.wrongs.length === sReload.wrongs.length && seniorAfterRestore === expectedTotalAfterFiles && sAfterRestore.attempts.length === sReload.attempts.length && sAfterRestore.sessions.length === sReload.sessions.length && Object.keys(imgsAfterRestore).length === 4 && confirmText.includes('道错题'), `wrongs=${sAfterRestore.wrongs.length} senior=${seniorAfterRestore} attempts=${sAfterRestore.attempts.length} idb=${Object.keys(imgsAfterRestore).length}`)
 
   // 14. Worksheet export (printable sheet)
   await page.locator('.side-nav-item', { hasText: '错题本' }).click()
@@ -932,7 +838,7 @@ try {
   const wsText = await popup.locator('body').innerText()
   await popup.screenshot({ path: path.join(shots, '42-worksheet.png'), fullPage: true })
   await popup.close()
-  log('worksheet export opens printable sheet with answers toggle', wsQuestions === 16 && wsAnswersHidden && wsAnswersShown && wsText.includes('参考答案') && wsText.includes('打印 / 另存为 PDF'), `questions=${wsQuestions} title=${wsTitle}`)
+  log('worksheet export opens printable sheet with answers toggle', wsQuestions === expectedTotalAfterFiles && wsAnswersHidden && wsAnswersShown && wsText.includes('参考答案') && wsText.includes('打印 / 另存为 PDF'), `questions=${wsQuestions} title=${wsTitle}`)
 
   // 15. Retry wrongs (online re-practice from filtered wrongs) + scratchpad + pause timer
   await page.locator('.filter-right button', { hasText: '重练错题' }).click()
@@ -993,20 +899,11 @@ try {
   await mp.waitForSelector('.app-shell')
   await mp.waitForTimeout(500)
   const mOverflow = await mp.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
-  log('no horizontal overflow mobile', mOverflow.sw <= mOverflow.iw + 1, JSON.stringify(mOverflow))
+  const mText = await mp.locator('body').innerText()
+  const mHasStageBtn = await mp.locator('button.mobile-stage-btn').count()
+  const mStagePill = await mp.locator('.mobile-stage-btn').innerText().catch(() => '')
+  log('no horizontal overflow mobile', mOverflow.sw <= mOverflow.iw + 1 && mText.includes('物理') && mHasStageBtn === 0 && mStagePill.includes('高中'), `${JSON.stringify(mOverflow)} pill="${mStagePill}"`)
   await mp.screenshot({ path: path.join(shots, '20-mobile-dashboard.png'), fullPage: true })
-  const mobileStageBtn = mp.locator('.mobile-stage-btn')
-  const hasMobileStageBtn = await mobileStageBtn.count()
-  if (hasMobileStageBtn) {
-    await mobileStageBtn.click()
-    await mp.waitForTimeout(600)
-    const mSeniorText = await mp.locator('body').innerText()
-    const mOverflowSenior = await mp.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
-    log('mobile stage switch to senior works', mSeniorText.includes('高中 · 江苏 · 南京') && mSeniorText.includes('错题本还是空的') && mOverflowSenior.sw <= mOverflowSenior.iw + 1, JSON.stringify(mOverflowSenior))
-    await mp.screenshot({ path: path.join(shots, '23b-mobile-senior.png'), fullPage: true })
-  } else {
-    log('mobile stage switch to senior works', false, 'mobile stage button missing')
-  }
   await mp.locator('.mobile-tabbar button', { hasText: '错题' }).click()
   await mp.waitForTimeout(500)
   await mp.screenshot({ path: path.join(shots, '21-mobile-wrongbook.png'), fullPage: true })
@@ -1040,6 +937,10 @@ try {
   }
   await mp.locator('.mobile-tabbar button', { hasText: '学情' }).click()
   await mp.waitForTimeout(500)
+  await mp.locator('.app-content').getByRole('tab', { name: /物理/ }).first().click().catch(() => {})
+  await mp.waitForTimeout(300)
+  const mInsOverflow = await mp.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
+  log('no horizontal overflow mobile insights physics', mInsOverflow.sw <= mInsOverflow.iw + 1, JSON.stringify(mInsOverflow))
   await mp.screenshot({ path: path.join(shots, '22-mobile-insights.png'), fullPage: true })
   await mctx.close()
 

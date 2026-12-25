@@ -132,15 +132,11 @@ export default function Dashboard({ onNavigate, onOpenImport, onOpenWrong, onSta
             <p>把最近做错的题录进来，拾阶会帮您找出薄弱板块，生成同类题，并在孩子卡住时一步一步引导思路。</p>
             <p className="stage-region-note">
               <MapPin size={14} />
-              {stage === 'senior'
-                ? `高中 · ${REGION.label} · ${REGION.examMode}（${REGION.examPaper}）`
-                : '小学学段 · 小学高年级语数英（一至六年级）'}
+              高中四科 · {REGION.label} · {REGION.examMode}（{REGION.examPaper}）
             </p>
             <div className="empty-hero-actions">
               <button type="button" className="btn btn-primary btn-lg" onClick={onOpenImport}><Plus size={18} /> 导入第一道错题</button>
-              {stage === 'primary' && (
-                <button type="button" className="btn btn-secondary btn-lg" onClick={resetSeed}><RotateCcw size={17} /> 先看看示例档案</button>
-              )}
+              <button type="button" className="btn btn-secondary btn-lg" onClick={resetSeed}><RotateCcw size={17} /> 先看看示例档案</button>
             </div>
           </div>
           <div className="empty-hero-art">
@@ -173,7 +169,7 @@ export default function Dashboard({ onNavigate, onOpenImport, onOpenWrong, onSta
     <div className="page dashboard-page">
       <section className="hero card">
         <div className="hero-copy">
-          <span className="eyebrow light"><Sparkles size={14} /> {todayLabel} · {stage === 'senior' ? `高中 · ${REGION.label}` : '小学学段'}</span>
+          <span className="eyebrow light"><Sparkles size={14} /> {todayLabel} · 高中四科 · {REGION.label}</span>
           <h1>
             {greeting()}，{profile.childName}家长
             <br />
@@ -320,7 +316,7 @@ export default function Dashboard({ onNavigate, onOpenImport, onOpenWrong, onSta
             <div className="section-head">
               <div>
                 <span className="eyebrow">学科掌握度</span>
-                <h2>三科一眼看清，先补最短的那块板</h2>
+                <h2>四科一眼看清，先补最短的那块板</h2>
               </div>
             </div>
             <div className="subject-cards">

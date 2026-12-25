@@ -7,11 +7,21 @@ import { normalizeAnswer, uid } from './utils'
 export function detectSubject(text: string): SubjectId {
   const zh = (text.match(/[\u4e00-\u9fa5]/g) || []).length
   const en = (text.match(/[A-Za-z]{2,}/g) || []).length
-  const mathSignals = (
+  const physicsSignals = (
     text.match(
-      /[×÷＋+－=＝<>]|计算|简便|面积|体积|表面积|分数|小数|百分数|方程|多少|千米|厘米|分米|平方米|平方厘米|立方|页|小时|分钟|还剩|原价|折/g,
+      /加速度|匀变速|自由落体|位移|平均速度|瞬时速度|初速度|末速度|v-t|x-t|受力|合力|分力|弹力|静摩擦|滑动摩擦|动摩擦|摩擦力|重力|牛顿|超重|失重|平抛|圆周运动|向心力|向心加速度|万有引力|轨道半径|第一宇宙速度|线速度|角速度|做功|功率|动能|重力势能|弹性势能|机械能|动能定理|动量|冲量|碰撞|反冲|电场强度|电势|电势差|电场力|库仑|点电荷|电容|平行板|匀强电场|电动势|内阻|路端电压|闭合电路|焦耳|伏安|分压|限流|磁感应强度|安培力|洛伦兹力|匀强磁场|磁通量|法拉第|感应电动势|感应电流|楞次|变压器|打点计时器|多用电表|欧姆表|游标卡尺|螺旋测微器|光电效应|遏止电压|逸出功|理想气体|等温|等压|等容|折射率|全反射|m\/s²|m\/s|kg·m|J\/C|N\/C|Wb|Hz|Ω/g,
     ) || []
   ).length
+  const mathSignals = (
+    text.match(
+      /[×÷＋+－=＝<>]|集合|交集|并集|不等式|函数|定义域|值域|单调|奇偶|对数|log|lg\b|ln\b|导数|切线|极值|sin|cos|tan|向量|复数|数列|等差|等比|椭圆|双曲线|抛物线|离心率|概率|排列|组合|二项式|体积|表面积|面积|方程/g,
+    ) || []
+  ).length
+
+  if (physicsSignals >= 1 && (zh >= 2 || /m\/s|Ω|Wb|N\/C|Hz/.test(text))) {
+    // 排除纯数学里偶发的“速度/距离/功率”等弱词：已有强物理信号直接判为物理
+    return 'physics'
+  }
   // 中文题干里出现较多数学符号（如“已知集合 A＝{x|x＞1}，则 A∩B＝”），优先判为数学
   if (zh >= 2 && mathSignals >= 2) return 'math'
   if (en >= 3 && zh <= 12) return 'english'
@@ -22,131 +32,118 @@ export function detectSubject(text: string): SubjectId {
   return 'chinese'
 }
 
-export function suggestKp(subject: SubjectId, rawText: string, stage: Stage = 'primary'): string {
+export function suggestKp(subject: SubjectId, rawText: string, _stage: Stage = 'senior'): string {
   const text = rawText.toLowerCase()
-  const kps = getSubjectKpsInOrder(subject, stage)
+  const kps = getSubjectKpsInOrder(subject, 'senior')
   const has = (pattern: RegExp) => pattern.test(text)
 
-  if (stage === 'senior') {
-    if (subject === 'math') {
-      if (has(/集合|交集|并集|补集|子集|充分|必要条件|充要|命题|量词|全称|存在量词/)) return 'smath-set'
-      if (has(/基本不等式|不等式|恒成立|解集|最大值|最小值|当且仅当/)) return 'smath-ineq'
-      if (has(/导数|切线|极值|极大值|极小值|单调区间|f′|f'|递增区间|递减区间/)) return 'smath-deriv'
-      if (has(/定义域|值域|奇函数|偶函数|奇偶|单调递增|单调递减|指数函数|对数|log|lg\b|ln\b|幂函数|分段函数|f\(/)) return 'smath-func'
-      if (has(/sin|cos|tan|正弦|余弦|正切|三角|象限|诱导公式|周期|弧度|△|余弦定理|正弦定理|解三角形/)) return 'smath-trig'
-      if (has(/向量|复数|共轭|虚数|虚部|实部|数量积|垂直|平行|\|z\||模/)) return 'smath-vector'
-      if (has(/数列|等差|等比|公差|公比|通项|前.*项和|中项/)) return 'smath-seq'
-      if (has(/圆柱|圆锥|球面|球|棱柱|棱锥|棱台|体积|表面积|侧面积|平面|线面|面面|异面/)) return 'smath-solid'
-      if (has(/椭圆|双曲线|抛物线|离心率|焦点|准线|渐近线|圆心|半径|直线.*圆|弦长|距离/)) return 'smath-conic'
-      if (has(/概率|排列|组合|二项式|展开式|系数|期望|方差|分布列|随机变量|基本事件/)) return 'smath-prob'
-      // 关键词没有命中时，按高中考点关键词打分，兜底到函数板块（不能落到小学考点）
-      let bestSenior = 'smath-func'
-      let bestSeniorScore = 0
-      for (const kp of kps) {
-        let score = 0
-        for (const keyword of kp.keywords) {
-          if (text.includes(keyword.toLowerCase())) score += keyword.length >= 3 ? 3 : 2
-        }
-        if (score > bestSeniorScore) {
-          bestSeniorScore = score
-          bestSenior = kp.id
-        }
+  if (subject === 'physics') {
+    if (has(/打点计时器|逐差法|纸带|游标卡尺|螺旋测微器|多用电表|欧姆表|伏安法|分压|限流|内接|外接|半偏法|光电效应|遏止电压|逸出功|理想气体|等温|等压|等容|折射率|全反射|双缝干涉|简谐|机械波|氢原子|能级|半衰期|核反应/)) {
+      return 'sphy-exp'
+    }
+    if (has(/磁感应强度|安培力|洛伦兹力|匀强磁场|磁通量|法拉第|感应电动势|感应电流|楞次|左手定则|右手定则|右手螺旋|交变电流|交流电|变压器|切割磁感线|电磁感应|圆弧轨迹/)) {
+      return 'sphy-em'
+    }
+    if (has(/电动势|内阻|路端电压|闭合电路|欧姆定律|电阻率|串联|并联|串反并同|输出功率|电源效率|非纯电阻|焦耳|电热|热功率/)) {
+      return 'sphy-circuit'
+    }
+    if (has(/库仑|点电荷|电场强度|电势|电势能|电势差|等势面|电场线|电容|平行板|匀强电场|带电粒子.*偏转|偏转角/)) {
+      return 'sphy-field'
+    }
+    if (has(/动量|冲量|动量定理|动量守恒|完全非弹性|弹性碰撞|碰撞|反冲|人船|爆炸|合冲量/)) {
+      return 'sphy-momentum'
+    }
+    if (has(/动能定理|机械能守恒|重力势能|弹性势能|功能关系|摩擦力生热|相对位移|机车启动|额定功率|平均功率|瞬时功率|做功|动能/)) {
+      return 'sphy-energy'
+    }
+    if (has(/平抛|斜抛|运动的合成|小船渡河|圆周|向心力|向心加速度|线速度|角速度|周期|转速|万有引力|开普勒|第一宇宙速度|同步卫星|双星|中心天体|黄金代换|轨道/)) {
+      return 'sphy-curve'
+    }
+    if (has(/牛顿|超重|失重|连接体|整体法|隔离法|加速度.*力|力.*加速度|临界|传送带|板块|瞬时加速度|弹簧剪断/)) {
+      return 'sphy-newton'
+    }
+    if (has(/受力|平衡|共点力|摩擦力|静摩擦|滑动摩擦|动摩擦|弹力|胡克|动态平衡|矢量三角形|正交分解|力的合成|力的分解|支持力|拉力/)) {
+      return 'sphy-force'
+    }
+    if (has(/匀变速|自由落体|竖直上抛|初速度|末速度|平均速度|瞬时速度|位移|v-t|x-t|追及|相遇|刹车|加速度|打点/)) {
+      return 'sphy-kinematics'
+    }
+    let best = 'sphy-kinematics'
+    let bestScore = 0
+    for (const kp of kps) {
+      let score = 0
+      for (const keyword of kp.keywords) {
+        if (text.includes(keyword.toLowerCase())) score += keyword.length >= 3 ? 3 : 2
       }
-      return bestSenior
+      if (score > bestScore) {
+        bestScore = score
+        best = kp.id
+      }
     }
-    if (subject === 'chinese') {
-      if (has(/信息类|论述类|论证|论点|论据|材料.*理解|概括|筛选|整合/)) return 'schn-info'
-      if (has(/小说|散文|人物形象|情节|环境描写|线索|伏笔|照应|赏析.*句|标题.*作用/)) return 'schn-lit'
-      if (has(/文言|实词|虚词|断句|翻译|句式|加点词|之乎者也|师说|劝学|赤壁赋/)) return 'schn-classic'
-      if (has(/诗歌|古诗|宋词|元曲|意象|意境|炼字|颔联|颈联|表达技巧|抒情/)) return 'schn-poem'
-      if (has(/默写|名句|名篇|补写出|空缺部分|情境默写/)) return 'schn-dictation'
-      if (has(/成语|病句|语病|补写|语句衔接|修辞|得体|压缩语段|仿写/)) return 'schn-lang'
-      if (has(/作文|立意|议论文|写作|材料作文|任务驱动/)) return 'schn-writing'
-      return rawText.length > 80 ? 'schn-info' : 'schn-lang'
-    }
-    if (subject === 'english') {
-      if (has(/定语从句|关系词|关系代词|关系副词|先行词|whose|非限制性/)) return 'seng-clause'
-      if (has(/名词性从句|主语从句|宾语从句|表语从句|同位语从句|whether|连接词/)) return 'seng-nounclause'
-      if (has(/非谓语|分词|动名词|不定式|doing|done|过去分词|现在分词|独立主格/)) return 'seng-nonfinite'
-      if (has(/时态|完成时|进行时|被动语态|语态|has been|have been|had been/)) return 'seng-tense'
-      if (has(/情态动词|虚拟语气|wish|would have|should have|must have|if i were/)) return 'seng-modal'
-      if (has(/七选五|阅读理解|main idea|according to|passage|infer|probably means|title/)) return 'seng-reading'
-      if (has(/语法填空|词性转换|适当形式|\([a-z]+\)|固定搭配|填入/)) return 'seng-grammarfill'
-      if (has(/建议信|邀请信|感谢信|道歉信|申请信|写作|作文|letter|li hua/)) return 'seng-writing'
-      return /\([a-z]+\)|_{2,}/.test(text) ? 'seng-grammarfill' : 'seng-reading'
-    }
+    return best
   }
 
   if (subject === 'math') {
-    if (has(/长方体|正方体|体积|表面积|棱长|无盖|鱼缸|硬纸板|立方厘米|立方分米|框架/)) return 'math-solid'
-    if (has(/三角形|平行四边形|梯形|圆形|圆的面积|半径|直径|平方厘米|平方米/)) return 'math-area'
-    if (has(/分数|分母|分子|通分|约分|倒数|几分之几|最简分数/) && !has(/还剩|剩下|比.*多|比.*少|单位|原价|现价|百分/)) {
-      return 'math-fraction'
+    if (has(/集合|交集|并集|补集|子集|充分|必要条件|充要|命题|量词|全称|存在量词/)) return 'smath-set'
+    if (has(/基本不等式|不等式|恒成立|解集|最大值|最小值|当且仅当/)) return 'smath-ineq'
+    if (has(/导数|切线|极值|极大值|极小值|单调区间|f′|f'|递增区间|递减区间/)) return 'smath-deriv'
+    if (has(/定义域|值域|奇函数|偶函数|奇偶|单调递增|单调递减|指数函数|对数|log|lg\b|ln\b|幂函数|分段函数|f\(/)) return 'smath-func'
+    if (has(/sin|cos|tan|正弦|余弦|正切|三角|象限|诱导公式|周期|弧度|△|余弦定理|正弦定理|解三角形/)) return 'smath-trig'
+    if (has(/向量|复数|共轭|虚数|虚部|实部|数量积|垂直|平行|\|z\||模/)) return 'smath-vector'
+    if (has(/数列|等差|等比|公差|公比|通项|前.*项和|中项/)) return 'smath-seq'
+    if (has(/圆柱|圆锥|球面|球|棱柱|棱锥|棱台|体积|表面积|侧面积|平面|线面|面面|异面/)) return 'smath-solid'
+    if (has(/椭圆|双曲线|抛物线|离心率|焦点|准线|渐近线|圆心|半径|直线.*圆|弦长|距离/)) return 'smath-conic'
+    if (has(/概率|排列|组合|二项式|展开式|系数|期望|方差|分布列|随机变量|基本事件/)) return 'smath-prob'
+    let best = 'smath-func'
+    let bestScore = 0
+    for (const kp of kps) {
+      let score = 0
+      for (const keyword of kp.keywords) {
+        if (text.includes(keyword.toLowerCase())) score += keyword.length >= 3 ? 3 : 2
+      }
+      if (score > bestScore) {
+        bestScore = score
+        best = kp.id
+      }
     }
-    if (has(/小数|百分数|百分率|折扣|打[七八九]折|百分之|%|小数点/)) {
-      if (has(/还剩|剩下|比.*多|比.*少|女生|男生|原价.*便宜|单位/)) return 'math-word'
-      return 'math-decimal'
-    }
-    if (has(/速度|路程|相遇|相向|相对开出|同时.*出发|千米\/时|千米\/小时|工程|工作效率|合作|几小时|几分钟/)) {
-      return 'math-travel'
-    }
-    if (has(/分数应用题|单位“1”|单位1|比.*多|比.*少|还剩|剩下|原价|现价|实际|计划|全书的|全长的/)) return 'math-word'
-    if (has(/简便|运算定律|分配律|混合运算|脱式|递等式|括号/)) return 'math-calc'
+    return best
   }
 
   if (subject === 'chinese') {
-    if (has(/病句|修改病句|语病|句式|反问句|陈述句|把字句|被字句|缩句|扩句|成分残缺|搭配不当|语序不当/)) return 'chn-sentence'
-    if (has(/修辞|比喻|拟人|排比|夸张|仿写|表达效果/)) return 'chn-rhetoric'
-    if (has(/概括|主要内容|段意|中心思想|拟.*标题|标题|主要写了什么|主要告诉我们/)) return 'chn-reading'
-    if (has(/情感|心情|体会|感受|品质|赏析|描写.*作用|思念/)) return 'chn-emotion'
-    if (has(/古诗|诗句|诗人|默写|石灰吟|泊船瓜洲|思想感情|意象/)) return 'chn-poem'
-    if (has(/读音|字音|拼音|多音|字形|错别字|形近字|词语|成语|搭配有误|填入.*词语/)) return 'chn-words'
-    if (rawText.length > 90) return 'chn-reading'
+    if (has(/信息类|论述类|论证|论点|论据|材料.*理解|概括|筛选|整合/)) return 'schn-info'
+    if (has(/小说|散文|人物形象|情节|环境描写|线索|伏笔|照应|赏析.*句|标题.*作用/)) return 'schn-lit'
+    if (has(/文言|实词|虚词|断句|翻译|句式|加点词|之乎者也|师说|劝学|赤壁赋/)) return 'schn-classic'
+    if (has(/诗歌|古诗|宋词|元曲|意象|意境|炼字|颔联|颈联|表达技巧|抒情/)) return 'schn-poem'
+    if (has(/默写|名句|名篇|补写出|空缺部分|情境默写/)) return 'schn-dictation'
+    if (has(/成语|病句|语病|补写|语句衔接|修辞|得体|压缩语段|仿写/)) return 'schn-lang'
+    if (has(/作文|立意|议论文|写作|材料作文|任务驱动/)) return 'schn-writing'
+    return rawText.length > 80 ? 'schn-info' : 'schn-lang'
   }
 
   if (subject === 'english') {
-    if (has(/改为|一般疑问句|否定句|对.*提问|句型转换|划线/)) return 'eng-sentence'
-    if (has(/yesterday|last night|last weekend|last sunday|last week|two days ago|ago\b|just now|过去/)) return 'eng-past'
-    if (has(/every day|every morning|every evening|usually|often|always|on sundays|now\b|look!|listen!|一般现在|现在进行/)) return 'eng-present'
-    if (rawText.length > 150 && has(/passage|according|what|why|which|title|learn about/)) return 'eng-reading'
-    if (has(/look after|look for|look at|look up|interested in|good at|by bus|on foot|固定搭配|词义|辨析/)) return 'eng-vocab'
-    if (rawText.length > 140) return 'eng-reading'
+    if (has(/定语从句|关系词|关系代词|关系副词|先行词|whose|非限制性/)) return 'seng-clause'
+    if (has(/名词性从句|主语从句|宾语从句|表语从句|同位语从句|whether|连接词/)) return 'seng-nounclause'
+    if (has(/非谓语|分词|动名词|不定式|doing|done|过去分词|现在分词|独立主格/)) return 'seng-nonfinite'
+    if (has(/时态|完成时|进行时|被动语态|语态|has been|have been|had been/)) return 'seng-tense'
+    if (has(/情态动词|虚拟语气|wish|would have|should have|must have|if i were/)) return 'seng-modal'
+    if (has(/七选五|阅读理解|main idea|according to|passage|infer|probably means|title/)) return 'seng-reading'
+    if (has(/语法填空|词性转换|适当形式|\([a-z]+\)|固定搭配|填入/)) return 'seng-grammarfill'
+    if (has(/建议信|邀请信|感谢信|道歉信|申请信|写作|作文|letter|li hua/)) return 'seng-writing'
+    return /\([a-z]+\)|_{2,}/.test(text) ? 'seng-grammarfill' : 'seng-reading'
   }
 
-  let bestId = kps[0]?.id ?? KNOWLEDGE_POINTS[0].id
-  let bestScore = 0
-  for (const kp of kps) {
-    let score = 0
-    for (const keyword of kp.keywords) {
-      if (text.includes(keyword.toLowerCase())) score += keyword.length >= 3 ? 3 : 2
-    }
-    if (score > bestScore) {
-      bestScore = score
-      bestId = kp.id
-    }
-  }
-  if (bestScore > 0) return bestId
-
-  // 高中阶段不能落到小学考点的兜底
-  if (stage === 'senior') {
-    if (subject === 'math') return 'smath-func'
-    if (subject === 'chinese') return rawText.length > 70 ? 'schn-info' : 'schn-lang'
-    return 'seng-reading'
-  }
-
-  if (subject === 'math') return /多少|还剩|一共|几/.test(text) ? 'math-word' : 'math-calc'
-  if (subject === 'chinese') return rawText.length > 70 ? 'chn-reading' : 'chn-words'
-  if (has(/yesterday|last |ago/)) return 'eng-past'
-  return 'eng-vocab'
+  return kps[0]?.id ?? KNOWLEDGE_POINTS[0].id
 }
 
 const SUBJECT_NAME_MAP: Record<string, SubjectId> = {
   数学: 'math',
   语文: 'chinese',
   英语: 'english',
+  物理: 'physics',
   english: 'english',
   math: 'math',
   chinese: 'chinese',
+  physics: 'physics',
 }
 
 export function subjectFromName(name: string): SubjectId | null {
@@ -245,7 +242,7 @@ function parseDifficulty(raw: string): Difficulty {
   return 2
 }
 
-export function parseWrongBlock(block: string, index: number, stage: Stage = 'primary'): ParsedWrongDraft {
+export function parseWrongBlock(block: string, _index: number, _stage: Stage = 'senior'): ParsedWrongDraft {
   const raw = block.replace(/\r\n/g, '\n').trim()
   let subject: SubjectId | null = null
   let stem = ''
@@ -262,7 +259,7 @@ export function parseWrongBlock(block: string, index: number, stage: Stage = 'pr
 
   const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean)
   for (const line of lines) {
-    const prefix = /^【(数学|语文|英语|English|Math|Chinese)】\s*(.*)$/i.exec(line)
+    const prefix = /^【(数学|语文|英语|物理|English|Math|Chinese|Physics)】\s*(.*)$/i.exec(line)
     if (prefix) {
       subject = subjectFromName(prefix[1]) ?? subject
       sawLabel = true
@@ -331,7 +328,6 @@ export function parseWrongBlock(block: string, index: number, stage: Stage = 'pr
   if (!stem) errors.push('缺少题目内容')
   if (!correctAnswer.trim()) errors.push('缺少正确答案')
   if (!sawLabel && raw && !options) {
-    // A bare block with no labels: treat all text as the stem and flag the missing answer.
     stem = raw
   }
 
@@ -355,7 +351,7 @@ export function parseWrongBlock(block: string, index: number, stage: Stage = 'pr
   return {
     tempId: uid('parse'),
     subject: finalSubject,
-    kpId: suggestKp(finalSubject, `${stem}\n${options?.join(' ') ?? ''}\n${analysis}`, stage),
+    kpId: suggestKp(finalSubject, `${stem}\n${options?.join(' ') ?? ''}\n${analysis}`, 'senior'),
     stem,
     type,
     options: options ?? undefined,
@@ -369,7 +365,7 @@ export function parseWrongBlock(block: string, index: number, stage: Stage = 'pr
   }
 }
 
-export function parseBatchText(text: string, stage: Stage = 'primary'): ParsedWrongDraft[] {
+export function parseBatchText(text: string, _stage: Stage = 'senior'): ParsedWrongDraft[] {
   const normalized = text.replace(/\r\n/g, '\n').trim()
   if (!normalized) return []
   let blocks = normalized
@@ -382,26 +378,32 @@ export function parseBatchText(text: string, stage: Stage = 'primary'): ParsedWr
       .map((block) => block.trim())
       .filter(Boolean)
   }
-  return blocks.map((block, index) => parseWrongBlock(block, index, stage))
+  return blocks.map((block, index) => parseWrongBlock(block, index, 'senior'))
 }
 
 export function subjectLabel(subject: SubjectId): string {
   return SUBJECTS[subject].name
 }
 
-export const BATCH_EXAMPLE = `【数学】一根绳子长 120 米，第一次用去全长的 1/3，还剩多少米？
-我的答案：40
-正确答案：80
-错误原因：审题失误、方法不当
-来源：周末练习卷
+export const BATCH_EXAMPLE = `【物理】一物体从静止开始做匀加速直线运动，加速度为 2 m/s²，第 3 s 末的速度为多少？
+我的答案：4
+正确答案：6
+错误原因：计算粗心
+来源：必修一阶段测
 ---
-【英语】My sister ____ (buy) a new dress two days ago.
-我的答案：buyed
-正确答案：bought
-错误原因：记忆不牢
-来源：英语听写本
+【数学】已知集合 A＝{1,2,3}，B＝{2,3,4}，则 A∩B 中元素的个数为多少？
+我的答案：3
+正确答案：2
+错误原因：概念不清
+来源：高一月考卷
 ---
-【语文】下列句子没有语病的一项是（  ）
+【英语】The old bridge ____ (build) in 1998.
+我的答案：built
+正确答案：was built
+错误原因：概念不清
+来源：语法专项练
+---
+【语文】下列各句中，没有语病的一项是（  ）
 A. 能否取得好成绩，关键在于努力。 B. 通过这次实践活动，让我增长了见识。 C. 我们要养成认真思考的好习惯。 D. 他大约花了整整两个小时才完成作业。
 我的答案：A
 正确答案：C

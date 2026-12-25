@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { AlertTriangle, Database, Download, MapPin, RotateCcw, Save, ShieldCheck, Trash2, Upload, UserRound } from 'lucide-react'
-import type { AppState, Stage } from '../types'
-import { REGION, STAGES, gradesOfStage, normalizeProfileGrade, stageLabel } from '../data/subjects'
+import type { AppState } from '../types'
+import { REGION, SENIOR_GRADES } from '../data/subjects'
 import { getStageKpCount } from '../data/curriculum'
 import { formatDate } from '../lib/utils'
 import { useApp } from '../state/AppContext'
@@ -16,8 +16,7 @@ interface PendingImport {
 }
 
 export default function ProfileModal({ onClose }: { onClose: () => void }) {
-  const { data, stage, updateProfile, resetSeed, clearAll, exportBackup, importBackup, notify } = useApp()
-  const [stageValue, setStageValue] = useState<Stage>(stage)
+  const { data, updateProfile, resetSeed, clearAll, exportBackup, importBackup, notify } = useApp()
   const [childName, setChildName] = useState(data.profile.childName)
   const [grade, setGrade] = useState(data.profile.grade)
   const [error, setError] = useState('')
@@ -37,11 +36,6 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   })
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const changeStage = (next: Stage) => {
-    setStageValue(next)
-    setGrade((prev) => normalizeProfileGrade(next, prev))
-  }
-
   const save = () => {
     const name = childName.trim()
     if (!name) {
@@ -52,17 +46,12 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       setError('称呼最多 12 个字。')
       return
     }
-    updateProfile({ childName: name, grade, stage: stageValue })
-    notify(
-      stageValue !== stage
-        ? `孩子档案已更新，已切换到${stageLabel(stageValue)}学段。`
-        : '孩子档案已更新。',
-      'success',
-    )
+    updateProfile({ childName: name, grade, stage: 'senior' })
+    notify('孩子档案已更新。', 'success')
     onClose()
   }
 
-  const gradeOptions = gradesOfStage(stageValue)
+  const gradeOptions = SENIOR_GRADES
 
   const handleExport = async () => {
     setBackupError('')
@@ -159,28 +148,6 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="profile-form">
-        <div className="field">
-          <label className="label">学段</label>
-          <div className="segmented" role="group" aria-label="选择学段">
-            {STAGES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`seg-btn ${stageValue === item.id ? 'is-active' : ''}`}
-                aria-pressed={stageValue === item.id}
-                onClick={() => changeStage(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <p className="field-note">
-            {stageValue === 'senior'
-              ? `高中 · ${REGION.label}：${REGION.examMode}，${REGION.examPaper}`
-              : '小学高年级语数英基础，一至六年级适用。'}
-          </p>
-        </div>
-
         <div className="form-row two">
           <div className="field">
             <label className="label" htmlFor="profile-name"><UserRound size={14} /> 孩子的称呼</label>
@@ -219,9 +186,8 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             <strong>本地离线版 · 数据只在这台设备</strong>
             <p>错题、练习记录和成长记录保存在当前浏览器里，不会上传服务器。清除浏览器缓存或换一台设备，数据不会跟着走，建议用下方「导出备份」留一份。</p>
             <p>
-              学情分析、同类题、批改和思路引导由内置题库与规则引擎完成，不调用大模型；当前内置数学、语文、英语三科共 {getStageKpCount('primary')} 个小学高年级考点、{getStageKpCount('senior')} 个高中考点（江苏南京）。
+              学情分析、同类题、批改和思路引导由内置题库与规则引擎完成，不调用大模型；当前内置高中数学、语文、英语、物理四科共 {getStageKpCount('senior')} 个核心考点（江苏南京）。
             </p>
-            <p>小学与高中学段的错题、练习记录和成长记录分开保存，切换学段不会丢失另一学段的数据。</p>
           </div>
         </div>
 
@@ -231,7 +197,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <div className="danger-row">
             <div>
               <strong>导出备份</strong>
-              <p>把两个学段的全部错题（含题图）、练习记录和成长记录导出为一个 JSON 文件，方便换设备或留档保存。</p>
+              <p>把全部错题（含题图）、练习记录和成长记录导出为一个 JSON 文件，方便换设备或留档保存。</p>
             </div>
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleExport} disabled={exporting}>
               <Download size={15} /> {exporting ? '导出中…' : '导出备份'}
@@ -241,7 +207,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <div className="danger-row">
             <div>
               <strong>从备份恢复</strong>
-              <p>选择之前导出的备份文件，恢复后会覆盖当前全部数据（含两个学段）。</p>
+              <p>选择之前导出的备份文件，恢复后会覆盖当前全部数据。</p>
             </div>
             <button
               type="button"
@@ -283,7 +249,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <div className="danger-row">
             <div>
               <strong>恢复为示例学习档案</strong>
-              <p>用内置的“小树 · 五年级”示例错题、练习记录和成长记录覆盖当前全部数据（含高中学段数据），并切换回小学学段，方便重新体验完整流程。</p>
+              <p>用内置的“小树 · 高一”四科示例错题、练习记录和成长记录覆盖当前全部数据，方便重新体验完整流程。</p>
             </div>
             {confirmReset ? (
               <div className="danger-actions">
@@ -309,7 +275,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <div className="danger-row">
             <div>
               <strong>清空全部学习数据</strong>
-              <p>删除当前学段（{stageLabel(stage)}）的全部错题、练习记录、成长记录和徽章，另一学段的数据不受影响，只保留孩子称呼、学段和年级。此操作无法撤销。</p>
+              <p>删除全部错题、练习记录、成长记录和徽章，只保留孩子称呼和年级。此操作无法撤销。</p>
             </div>
             {confirmClear ? (
               <div className="danger-actions">

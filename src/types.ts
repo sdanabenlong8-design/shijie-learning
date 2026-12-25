@@ -1,7 +1,7 @@
-export type SubjectId = 'math' | 'chinese' | 'english'
+export type SubjectId = 'math' | 'chinese' | 'english' | 'physics'
 
-/** 学段：primary 小学（含小学高年级），senior 高中 */
-export type Stage = 'primary' | 'senior'
+/** 学段：当前专注高中（保留字段兼容旧版备份） */
+export type Stage = 'senior'
 
 export type ErrorReason =
   | '概念不清'
@@ -45,7 +45,6 @@ export interface KnowledgeStep {
 export interface KnowledgePoint {
   id: string
   subject: SubjectId
-  /** 不填时按小学（primary）处理 */
   stage?: Stage
   module: string
   name: string

@@ -14,9 +14,9 @@ import {
   Trophy,
   UserRound,
 } from 'lucide-react'
-import type { LessonTab, PracticeConfig, Stage, SubjectId, ViewId, WrongQuestion } from './types'
-import { REGION, STAGES, SUBJECTS, normalizeProfileGrade, stageLabel } from './data/subjects'
-import { getAllKpsInOrder, stageOfKp } from './data/curriculum'
+import type { LessonTab, PracticeConfig, SubjectId, ViewId, WrongQuestion } from './types'
+import { REGION, SUBJECTS } from './data/subjects'
+import { getAllKpsInOrder } from './data/curriculum'
 import { getOverallWeakest, getDueWrongs } from './lib/analytics'
 import { configForWrong, restartConfig } from './lib/practice'
 import { formatDate } from './lib/utils'
@@ -54,7 +54,7 @@ interface ImportState {
 }
 
 function AppShell() {
-  const { data, stage, notify, updateProfile, update, applyUpdate } = useApp()
+  const { data, stage, update, applyUpdate } = useApp()
   const { profile, wrongs } = data
   const [view, setView] = useState<ViewId>('dashboard')
   const [insightsSubject, setInsightsSubject] = useState<SubjectId>('math')
@@ -70,9 +70,9 @@ function AppShell() {
   const dueCount = useMemo(() => getDueWrongs(data).length, [data])
   const stageKps = useMemo(() => getAllKpsInOrder(stage), [stage])
   const effectiveLessonKpId =
-    lessonKpId && stageOfKp(lessonKpId) === stage
+    lessonKpId && stageKps.some((k) => k.id === lessonKpId)
       ? lessonKpId
-      : overallWeakest?.kp.id ?? stageKps[0]?.id ?? 'math-word'
+      : overallWeakest?.kp.id ?? stageKps[0]?.id ?? 'smath-func'
   const detailWrong = detailId ? wrongs.find((w) => w.id === detailId) ?? null : null
   const meta = VIEW_META[view]
 
@@ -100,7 +100,7 @@ function AppShell() {
       setInsightsSubject(param as SubjectId)
     }
     if (nextView === 'lessons') {
-      if (param && stageOfKp(param) === stage) setLessonKpId(param)
+      if (param && stageKps.some((k) => k.id === param)) setLessonKpId(param)
       setLessonTab('knowledge')
     }
     setView(nextView)
@@ -108,31 +108,9 @@ function AppShell() {
   }
 
   const openLesson = (kpId: string, tab: LessonTab = 'knowledge') => {
-    if (stageOfKp(kpId) !== stage) {
-      notify(`该考点属于${stageOfKp(kpId) === 'senior' ? '高中' : '小学'}学段，请先切换学段再学习。`, 'info')
-      return
-    }
     setLessonKpId(kpId)
     setLessonTab(tab)
     setView('lessons')
-    scrollTop()
-  }
-
-  const switchStage = (nextStage: Stage) => {
-    if (nextStage === stage) return
-    const grade = normalizeProfileGrade(nextStage, profile.grade)
-    updateProfile({ ...profile, stage: nextStage, grade })
-    setView('dashboard')
-    setLessonKpId(null)
-    setInsightsSubject('math')
-    setDetailId(null)
-    setImportState(null)
-    notify(
-      nextStage === 'senior'
-        ? `已切换到高中 · ${REGION.label}（${REGION.examMode}），小学数据已保留。`
-        : '已切换到小学学段，高中数据已保留。',
-      'info',
-    )
     scrollTop()
   }
 
@@ -188,26 +166,13 @@ function AppShell() {
           </div>
         </div>
 
-        <div className="side-stage" title={stage === 'senior' ? `${REGION.examMode}，${REGION.examPaper}` : '小学高年级语数英（一至六年级）'}>
+        <div className="side-stage" title={`${REGION.examMode}，${REGION.examPaper}`}>
           <div className="side-stage-head">
-            <span>学段</span>
+            <span>江苏高中 · 四科</span>
             <small><MapPin size={12} /> {REGION.label}</small>
           </div>
-          <div className="segmented small stage-seg" role="group" aria-label="切换学段">
-            {STAGES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`seg-btn ${stage === item.id ? 'is-active' : ''}`}
-                aria-pressed={stage === item.id}
-                onClick={() => switchStage(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
           <p className="side-stage-hint">
-            {stage === 'senior' ? `${REGION.examMode} · 新课标 I 卷` : '小学高年级语数英 · 一至六年级'}
+            {REGION.examMode} · 数语英物
           </p>
         </div>
 
@@ -276,7 +241,7 @@ function AppShell() {
             <span className="topbar-sub">{meta.sub}</span>
           </div>
           <div className="topbar-right">
-            <span className="topbar-region" title={stage === 'senior' ? REGION.seniorNote : '小学学段语数英'}><MapPin size={14} /> {REGION.label} · {stageLabel(stage)}</span>
+            <span className="topbar-region" title={REGION.seniorNote}><MapPin size={14} /> {REGION.label} · 高中四科</span>
             <span className="topbar-date"><CalendarDays size={15} /> {formatDate(Date.now())}</span>
             <span className="topbar-local"><ShieldCheck size={15} /> 本地保存</span>
             <button type="button" className="profile-btn" onClick={() => setProfileOpen(true)}>
@@ -298,14 +263,9 @@ function AppShell() {
             </div>
           </div>
           <div className="mobile-topbar-right">
-            <button
-              type="button"
-              className="mobile-stage-btn"
-              onClick={() => switchStage(stage === 'senior' ? 'primary' : 'senior')}
-              aria-label="切换学段"
-            >
-              {stage === 'senior' ? `高中 · ${REGION.city}` : '小学'}
-            </button>
+            <span className="mobile-stage-btn" aria-label="当前学段">
+              高中 · {REGION.city}
+            </span>
             <button type="button" className="profile-btn compact" onClick={() => setProfileOpen(true)} aria-label="孩子档案">
               <span className="profile-avatar">{initial}</span>
               <span className="profile-text">

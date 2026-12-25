@@ -139,9 +139,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const changeSubject = (next: SubjectId) => {
     setSubject(next)
     const current = getKp(kpId)
-    const currentStage = current.stage ?? 'primary'
-    if (!kpTouched || current.subject !== next || currentStage !== stage) {
-      setKpId(suggestKp(next, `${stem}\n${correctAnswer}`, stage))
+    if (!kpTouched || current.subject !== next) {
+      setKpId(suggestKp(next, `${stem}\n${correctAnswer}`, 'senior'))
     }
   }
 
@@ -291,9 +290,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       <div className="import-stage-note">
         <MapPin size={14} />
         <span>
-          当前学段：<strong>{stageLabel(stage)}</strong>
-          {stage === 'senior' ? ` · ${REGION.label} · ${REGION.examMode}` : ' · 小学高年级语数英'}
-          <small>智能匹配与考点下拉按当前学段显示；如需录入另一学段的错题，请先在侧栏切换学段。</small>
+          当前适用：<strong>{stageLabel(stage)}四科</strong> · {REGION.label} · {REGION.examMode}
+          <small>智能匹配与考点下拉覆盖高中数学、语文、英语、物理四科；{REGION.examPaper}。</small>
         </span>
       </div>
 
@@ -390,7 +388,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                 rows={3}
                 value={stem}
                 onChange={(event) => handleStemChange(event.target.value)}
-                placeholder={stage === 'senior' ? '例如：已知集合 A＝{x | x²－3x－4＜0}，B＝{x | x＞1}，则 A∩B＝（  ）' : '例如：一本故事书有 120 页，小明第一天看了全书的 1/4，第二天看了 30 页，还剩多少页没看？'}
+                placeholder="例如：一物体从静止开始做匀加速直线运动，a＝2 m/s²，3 s 后的位移为多少？"
               />
               {singleDuplicate && (
                 <div className="dup-alert" role="status">
