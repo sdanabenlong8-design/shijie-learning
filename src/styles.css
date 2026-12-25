@@ -9126,6 +9126,728 @@ img {
   gap: 6px;
 }
 
+/* ---------------- 轻量公式排版 & 物理 SVG 图解 ---------------- */
+.rt-sup,
+.rt-sub {
+  font-size: 0.72em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.rt-sup {
+  top: -0.45em;
+}
+
+.rt-sub {
+  bottom: -0.22em;
+}
+
+.rt-sqrt {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  margin: 0 1px;
+}
+
+.rt-sqrt-sign {
+  font-size: 1.05em;
+  line-height: 1;
+  margin-right: 0.5px;
+}
+
+.rt-sqrt-body {
+  border-top: 1.4px solid currentColor;
+  padding: 0 2.5px 0 1.5px;
+  line-height: 1.25;
+}
+
+.knowledge-icon.purple {
+  background: #ede6f7;
+  color: #6f4e9c;
+}
+
+.phy-diagram-card {
+  grid-column: 1 / -1;
+  padding: 18px 20px;
+}
+
+.phy-diagram-stage {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fbf8f1;
+  border: 1px solid #ece5d8;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.phy-svg {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  display: block;
+}
+
+.phy-diagram-caption {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+/* ---------------- 快捷工具条（闪卡速记 / 限时小测） ---------------- */
+.page-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.quick-tools-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.quick-tool-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 18px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.quick-tool-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: #d7ccb9;
+}
+
+.quick-tool-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.quick-tool-icon.purple {
+  background: #ede6f7;
+  color: #6f4e9c;
+}
+
+.quick-tool-icon.sun {
+  background: #fcf0d6;
+  color: #b47712;
+}
+
+.quick-tool-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.quick-tool-text strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.quick-tool-text small {
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.45;
+}
+
+.quick-tool-arrow {
+  color: var(--ink-3);
+  flex: none;
+}
+
+/* ---------------- 闪卡速记弹窗 ---------------- */
+.fc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fc-stat {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.fc-stat b {
+  color: var(--forest);
+}
+
+.fc-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.fc-progress-row .progress-bar {
+  flex: 1;
+}
+
+.fc-card {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  perspective: 1200px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.fc-card-inner {
+  position: relative;
+  min-height: 230px;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fc-card.is-flipped .fc-card-inner {
+  transform: rotateY(180deg);
+}
+
+.fc-face {
+  position: relative;
+  min-height: 230px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1.5px solid #e6dfd0;
+  box-shadow: var(--shadow-sm);
+}
+
+.fc-front {
+  background: linear-gradient(160deg, #fffdf8 0%, #f8f3e8 100%);
+  border-top: 4px solid var(--subject-color, var(--forest));
+}
+
+.fc-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, #f3faf5 0%, #e7f3eb 100%);
+  border-color: #c2dccb;
+  border-top: 4px solid var(--forest);
+  overflow-y: auto;
+}
+
+.fc-face-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--subject-soft, #f0ebe0);
+  color: var(--subject-color, var(--ink-2));
+}
+
+.fc-kind.is-answer {
+  background: #d6ecde;
+  color: var(--forest-deep);
+}
+
+.fc-front-kp {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--subject-color, var(--forest));
+  letter-spacing: 0.01em;
+}
+
+.fc-front-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fc-flip-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.fc-back-text {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.7;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fc-back-note {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px dashed #b9d4c2;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.fc-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.fc-reveal-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fc-rate-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.fc-rate-btn {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+
+.fc-rate-btn strong {
+  font-size: 15px;
+}
+
+.fc-rate-btn span {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.fc-rate-btn.is-forgot {
+  background: #fbeae5;
+  color: #a34427;
+  border-color: #ecc8bc;
+}
+
+.fc-rate-btn.is-fuzzy {
+  background: #fcf1d8;
+  color: #95620c;
+  border-color: #ead39f;
+}
+
+.fc-rate-btn.is-known {
+  background: #e3f1e7;
+  color: #24573e;
+  border-color: #bcd9c5;
+}
+
+.fc-done {
+  padding: 32px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.fc-done-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #e3f1e7;
+  color: var(--forest);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-done h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.fc-done p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.fc-done-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ---------------- 限时小测 / 自主组卷 ---------------- */
+.quiz-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quiz-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.quiz-seg-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.quiz-seg-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.quiz-seg-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.quiz-seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: #fffdf9;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quiz-seg-btn.align-left {
+  align-items: flex-start;
+}
+
+.quiz-seg-btn strong {
+  font-size: 15px;
+}
+
+.quiz-seg-btn span {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.quiz-seg-btn:hover {
+  border-color: #c8beac;
+  background: #faf6ee;
+}
+
+.quiz-seg-btn.is-active {
+  border-color: var(--forest);
+  background: var(--forest-soft);
+  color: var(--forest-deep);
+}
+
+.quiz-seg-btn.is-active span {
+  color: var(--forest);
+}
+
+.quiz-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quiz-time-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: #fffdf9;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quiz-time-chip:hover {
+  border-color: #c8beac;
+}
+
+.quiz-time-chip.is-active {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fff;
+  font-weight: 600;
+}
+
+.quiz-summary-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #f6f1e6;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.quiz-summary-bar svg {
+  color: var(--forest);
+  margin-top: 2px;
+  flex: none;
+}
+
+.quiz-summary-bar small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.practice-timer-btn.is-urgent {
+  background: #fbeae5;
+  color: #b43c20;
+  border-color: #e6b8ac;
+  animation: pulse-urgent 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse-urgent {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+/* ---------------- 成长页：学习热力日历 ---------------- */
+.heatmap-card {
+  padding: 20px 22px;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.heatmap-board {
+  display: flex;
+  gap: 8px;
+  min-width: 480px;
+}
+
+.heatmap-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(14px, 22px));
+  gap: 4px;
+  padding-top: 20px;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  line-height: 1;
+  align-items: center;
+  flex: none;
+}
+
+.heatmap-grid-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.heatmap-months {
+  display: grid;
+  gap: 4px;
+  height: 16px;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.heatmap-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.heatmap-col {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(14px, 22px));
+  gap: 4px;
+}
+
+.heatmap-cell {
+  width: 100%;
+  height: 100%;
+  min-width: 14px;
+  min-height: 14px;
+  max-height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(46, 42, 37, 0.05);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, outline-color 0.12s ease;
+}
+
+.heatmap-cell:hover:not(:disabled) {
+  transform: scale(1.16);
+}
+
+.heatmap-cell.is-selected {
+  outline: 2px solid var(--forest-deep);
+  outline-offset: 1px;
+}
+
+.heatmap-cell.is-future {
+  background: transparent;
+  border-style: dashed;
+  border-color: #e4ddd0;
+  cursor: default;
+}
+
+.heatmap-cell.lv-0 {
+  background: #f1ece2;
+}
+
+.heatmap-cell.lv-1 {
+  background: #cce5d5;
+}
+
+.heatmap-cell.lv-2 {
+  background: #8cc4a2;
+}
+
+.heatmap-cell.lv-3 {
+  background: #4e986e;
+}
+
+.heatmap-cell.lv-4 {
+  background: #2b6549;
+}
+
+.heatmap-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.heatmap-detail b {
+  color: var(--forest);
+}
+
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.heatmap-legend .heatmap-cell {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  min-height: 12px;
+  cursor: default;
+}
+
+.heatmap-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.heatmap-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.heatmap-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.heatmap-summary strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .quick-tools-row {
+    grid-template-columns: 1fr;
+  }
+  .quiz-seg-grid.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fc-face {
+    min-height: 200px;
+    padding: 18px;
+  }
+  .fc-front-text {
+    font-size: 16px;
+  }
+  .heatmap-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

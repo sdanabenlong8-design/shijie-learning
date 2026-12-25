@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Flame,
   GraduationCap,
+  Layers,
   Lightbulb,
   MapPin,
   Play,
@@ -17,9 +18,10 @@ import {
   RotateCcw,
   Sparkles,
   Target,
+  Timer,
   TrendingUp,
 } from 'lucide-react'
-import type { PracticeConfig, ViewId } from '../types'
+import type { PracticeConfig, SubjectId, ViewId } from '../types'
 import { REGION, SUBJECTS, SUBJECT_ORDER } from '../data/subjects'
 import { getKp } from '../data/curriculum'
 import {
@@ -46,6 +48,8 @@ interface DashboardProps {
   onOpenWrong: (id: string) => void
   onStartPractice: (config: PracticeConfig) => void
   onOpenProfile: () => void
+  onOpenFlashcards: (subject?: 'all' | SubjectId) => void
+  onOpenCustomQuiz: (subject?: 'all' | SubjectId) => void
 }
 
 function StaircaseArt() {
@@ -81,7 +85,15 @@ function StaircaseArt() {
   )
 }
 
-export default function Dashboard({ onNavigate, onOpenImport, onOpenWrong, onStartPractice, onOpenProfile }: DashboardProps) {
+export default function Dashboard({
+  onNavigate,
+  onOpenImport,
+  onOpenWrong,
+  onStartPractice,
+  onOpenProfile,
+  onOpenFlashcards,
+  onOpenCustomQuiz,
+}: DashboardProps) {
   const { data, stage, resetSeed, notify } = useApp()
   const { profile, wrongs, attempts } = data
   const subjectStats = useMemo(() => computeAllSubjectStats(data, stage), [data, stage])
@@ -237,6 +249,25 @@ export default function Dashboard({ onNavigate, onOpenImport, onOpenWrong, onSta
           <strong className="stat-big">{accuracy === null ? '—' : `${accuracy}%`}</strong>
           <span className="stat-sub">累计 {firsts.length} 道练习题</span>
         </div>
+      </section>
+
+      <section className="quick-tools-row">
+        <button type="button" className="quick-tool-card card" onClick={() => onOpenFlashcards('all')}>
+          <span className="quick-tool-icon purple"><Layers size={20} /></span>
+          <span className="quick-tool-text">
+            <strong>闪卡速记</strong>
+            <small>35 个考点口诀、公式与易错点翻转背诵</small>
+          </span>
+          <ChevronRight size={17} className="quick-tool-arrow" />
+        </button>
+        <button type="button" className="quick-tool-card card" onClick={() => onOpenCustomQuiz('all')}>
+          <span className="quick-tool-icon sun"><Timer size={20} /></span>
+          <span className="quick-tool-text">
+            <strong>限时小测 · 自主组卷</strong>
+            <small>自选学科、题量、难度与倒计时，到时自动交卷</small>
+          </span>
+          <ChevronRight size={17} className="quick-tool-arrow" />
+        </button>
       </section>
 
       <div className="dash-layout">

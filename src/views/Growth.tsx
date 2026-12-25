@@ -38,6 +38,7 @@ import { computeWeeklyReport, openWeeklyReport } from '../lib/weekly'
 import { formatDate, formatDateTime, formatDuration, relativeDate, truncate } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import { TrendChart } from '../components/charts'
+import HeatmapCalendar from '../components/HeatmapCalendar'
 import { StatusBadge, SubjectBadge, ToneBadge } from '../components/ui'
 
 interface GrowthProps {
@@ -159,6 +160,8 @@ export default function Growth({ onStartPractice, onOpenWrong, onNavigate }: Gro
               <div><span>当前连续</span><strong>{streak} 天</strong></div>
             </div>
           </section>
+
+          <HeatmapCalendar attempts={attempts} weeks={20} />
 
           <section className="card weekly-card">
             <div className="section-head">

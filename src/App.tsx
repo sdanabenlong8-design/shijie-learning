@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   ChevronRight,
+  Layers,
   LayoutDashboard,
   MapPin,
   NotebookTabs,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Timer,
   Trophy,
   UserRound,
 } from 'lucide-react'
@@ -30,6 +32,8 @@ import PracticeSession from './components/PracticeSession'
 import ImportModal from './components/ImportModal'
 import WrongDetailModal from './components/WrongDetailModal'
 import ProfileModal from './components/ProfileModal'
+import FlashcardModal from './components/FlashcardModal'
+import CustomQuizModal from './components/CustomQuizModal'
 import { ToastHost } from './components/ui'
 
 const NAV_ITEMS: { id: ViewId; label: string; short: string; icon: typeof LayoutDashboard; hint: string }[] = [
@@ -65,6 +69,8 @@ function AppShell() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [importState, setImportState] = useState<ImportState | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [flashcardSubject, setFlashcardSubject] = useState<'all' | SubjectId | null>(null)
+  const [quizSubject, setQuizSubject] = useState<'all' | SubjectId | null>(null)
 
   const overallWeakest = useMemo(() => getOverallWeakest(data, stage), [data, stage])
   const dueCount = useMemo(() => getDueWrongs(data).length, [data])
@@ -215,6 +221,20 @@ function AppShell() {
           >
             <Sparkles size={16} /> 突破最弱考点
           </button>
+          <button
+            type="button"
+            className="side-quick-btn"
+            onClick={() => setFlashcardSubject('all')}
+          >
+            <Layers size={16} /> 闪卡速记
+          </button>
+          <button
+            type="button"
+            className="side-quick-btn"
+            onClick={() => setQuizSubject('all')}
+          >
+            <Timer size={16} /> 限时小测
+          </button>
         </div>
 
         <div className="side-local-card">
@@ -284,6 +304,8 @@ function AppShell() {
               onOpenWrong={setDetailId}
               onStartPractice={startPractice}
               onOpenProfile={() => setProfileOpen(true)}
+              onOpenFlashcards={(subj = 'all') => setFlashcardSubject(subj)}
+              onOpenCustomQuiz={(subj = 'all') => setQuizSubject(subj)}
             />
           )}
           {view === 'wrongs' && (
@@ -306,6 +328,8 @@ function AppShell() {
               onSelectKp={(kpId) => { setLessonKpId(kpId); scrollTop() }}
               onStartPractice={startPractice}
               onOpenInsights={(subject) => navigate('insights', subject)}
+              onOpenFlashcards={(subj) => setFlashcardSubject(subj)}
+              onOpenCustomQuiz={(subj) => setQuizSubject(subj)}
             />
           )}
           {view === 'growth' && (
@@ -359,6 +383,21 @@ function AppShell() {
       )}
 
       {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
+
+      {flashcardSubject !== null && (
+        <FlashcardModal
+          initialSubject={flashcardSubject}
+          onClose={() => setFlashcardSubject(null)}
+        />
+      )}
+
+      {quizSubject !== null && (
+        <CustomQuizModal
+          initialSubject={quizSubject}
+          onStart={startPractice}
+          onClose={() => setQuizSubject(null)}
+        />
+      )}
 
       <ToastHost />
     </div>

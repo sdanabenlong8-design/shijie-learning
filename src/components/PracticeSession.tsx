@@ -30,6 +30,7 @@ import { configSubtitle, modeLabel, nextStepSuggestion } from '../lib/practice'
 import { dayOffset, extractChoiceLetter, formatDuration, uid } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import Scratchpad from './Scratchpad'
+import RichText from './RichText'
 import SymbolBar, { insertSymbolAtCursor } from './SymbolBar'
 import { Modal, ProgressRing, Stars, SubjectBadge, ToneBadge } from './ui'
 
@@ -146,6 +147,7 @@ function ResultView({
   summary,
   startScores,
   data,
+  timedOut,
   onRestart,
   onExit,
   onNavigate,
@@ -156,6 +158,7 @@ function ResultView({
   summary: SessionSummary
   startScores: Record<string, number>
   data: AppState
+  timedOut?: boolean
   onRestart: (nextConfig?: PracticeConfig) => void
   onExit: () => void
   onNavigate: PracticeSessionProps['onNavigate']
@@ -199,6 +202,9 @@ function ResultView({
     title = '进步正在发生，再巩固一轮'
     subtitle = '你已经订正了一部分题，趁热打铁再练一组同类题。'
   }
+  if (timedOut) {
+    subtitle = `时间到已自动交卷，共完成 ${results.filter((r) => !r.skipped || r.attempts > 0).length} / ${total} 题。${subtitle}`
+  }
 
   return (
     <main className="result-wrap">
@@ -212,7 +218,9 @@ function ResultView({
             <span className="meta-kp">
               {config.mode === 'review'
                 ? '综合复习 · 多考点'
-                : `${config.subject === 'mixed' ? '综合' : SUBJECTS[config.subject].name} · ${getKpLabel(config.kpId)}`}
+                : config.mode === 'practice' && config.subject === 'mixed'
+                  ? '四科综合 · 自主组卷'
+                  : `${config.subject === 'mixed' ? '综合' : SUBJECTS[config.subject].name} · ${config.quizSpec ? '多考点小测' : getKpLabel(config.kpId)}`}
             </span>
           </div>
         </div>
@@ -284,7 +292,7 @@ function ResultView({
                         <span className="meta-kp">{getKpLabel(q.kpId)}</span>
                         <ToneBadge tone={item.finalCorrect ? 'green' : 'coral'}>{item.finalCorrect ? '订正正确' : item.skipped ? '看了解析' : '需要再练'}</ToneBadge>
                       </div>
-                      <p className="review-stem">{q.stem}</p>
+                      <p className="review-stem"><RichText text={q.stem} /></p>
                       <div className="review-answers">
                         <span>你的答案：<strong className={item.finalCorrect ? '' : 'wrong-text'}>{describeGiven(q, item.given)}</strong></span>
                         <span>正确答案：<strong className="right-text">{describeAnswer(q)}</strong></span>
@@ -304,7 +312,7 @@ function ResultView({
                             <span className="step-num">{stepIndex + 1}</span>
                             <div>
                               <strong>{step.title}</strong>
-                              <p>{step.content}</p>
+                              <p><RichText text={step.content} /></p>
                             </div>
                           </li>
                         ))}
@@ -313,7 +321,7 @@ function ResultView({
                         <Lightbulb size={16} />
                         <div>
                           <strong>方法小结</strong>
-                          <p>{q.explanation}</p>
+                          <p><RichText text={q.explanation} /></p>
                         </div>
                       </div>
                     </div>
@@ -386,6 +394,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
   const [showScratchpad, setShowScratchpad] = useState(false)
   const [paused, setPaused] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
+  const [timedOut, setTimedOut] = useState(false)
   const startedAtRef = useRef(Date.now())
   const answerInputRef = useRef<HTMLInputElement | null>(null)
   const questionStartRef = useRef(Date.now())
@@ -393,7 +402,15 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
   const totalPausedMsRef = useRef(0)
   const questionPausedMsRef = useRef(0)
   const finishedRef = useRef(false)
+  const resultsRef = useRef<PracticeResultItem[]>([])
   const startScoresRef = useRef<Record<string, number> | null>(null)
+  const timeLimitSec = config.timeLimitSec && config.timeLimitSec > 0 ? config.timeLimitSec : null
+  const remainingSec = timeLimitSec !== null ? Math.max(0, timeLimitSec - elapsedSec) : null
+  const isUrgentTime = remainingSec !== null && remainingSec <= 60
+
+  useEffect(() => {
+    resultsRef.current = results
+  }, [results])
 
   const getActiveMs = (startMs: number, pausedMs: number, now = Date.now()) => {
     const ongoingPause = pausedAtRef.current != null ? now - pausedAtRef.current : 0
@@ -419,11 +436,31 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
 
   useEffect(() => {
     if (phase === 'done' || paused) return
-    const sync = () => setElapsedSec(Math.floor(getActiveMs(startedAtRef.current, totalPausedMsRef.current) / 1000))
+    const sync = () => {
+      const elapsed = Math.floor(getActiveMs(startedAtRef.current, totalPausedMsRef.current) / 1000)
+      setElapsedSec(elapsed)
+      if (timeLimitSec !== null && elapsed >= timeLimitSec && !finishedRef.current) {
+        setTimedOut(true)
+        const existing = resultsRef.current
+        const doneIds = new Set(existing.map((r) => r.question.id))
+        const remaining: PracticeResultItem[] = questions
+          .filter((item) => !doneIds.has(item.id))
+          .map((item) => ({
+            question: item,
+            finalCorrect: false,
+            firstTryCorrect: false,
+            skipped: true,
+            given: '',
+            attempts: 0,
+            hintUsed: false,
+          }))
+        finish([...existing, ...remaining])
+      }
+    }
     sync()
     const timer = window.setInterval(sync, 1000)
     return () => window.clearInterval(timer)
-  }, [phase, paused])
+  }, [phase, paused, timeLimitSec])
 
   if (!startScoresRef.current) {
     const map: Record<string, number> = {}
@@ -439,7 +476,8 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
     if (finishedRef.current) return
     finishedRef.current = true
     const now = Date.now()
-    const durationSec = Math.max(1, Math.round(getActiveMs(startedAtRef.current, totalPausedMsRef.current, now) / 1000))
+    const rawDuration = Math.max(1, Math.round(getActiveMs(startedAtRef.current, totalPausedMsRef.current, now) / 1000))
+    const durationSec = timeLimitSec !== null ? Math.min(timeLimitSec, rawDuration) : rawDuration
     const session: SessionSummary = {
       id: uid('session'),
       subject: config.subject,
@@ -696,13 +734,19 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
               </button>
               <button
                 type="button"
-                className={`btn btn-ghost btn-sm practice-timer-btn ${paused ? 'is-paused' : ''}`}
+                className={`btn btn-ghost btn-sm practice-timer-btn ${paused ? 'is-paused' : ''} ${isUrgentTime ? 'is-urgent' : ''}`}
                 onClick={togglePause}
                 aria-pressed={paused}
-                title={paused ? '继续练习并恢复计时' : '暂停练习并暂停计时'}
+                title={
+                  paused
+                    ? '继续练习并恢复计时'
+                    : timeLimitSec !== null
+                      ? '倒计时进行中，点击可暂停'
+                      : '暂停练习并暂停计时'
+                }
               >
                 {paused ? <Play size={14} /> : <Pause size={14} />}
-                <span>{formatClock(elapsedSec)}</span>
+                <span>{remainingSec !== null ? `剩 ${formatClock(remainingSec)}` : formatClock(elapsedSec)}</span>
               </button>
             </>
           )}
@@ -721,6 +765,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
           summary={summary}
           startScores={startScoresRef.current ?? {}}
           data={data}
+          timedOut={timedOut}
           onRestart={(nextConfig) => onRestart(nextConfig, config)}
           onExit={onExit}
           onNavigate={onNavigate}
@@ -738,7 +783,11 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
               <div className="practice-paused" role="status">
                 <div className="practice-paused-icon"><Pause size={26} /></div>
                 <h2>练习已暂停</h2>
-                <p>计时已停止（当前有效用时 {formatClock(elapsedSec)}），休息一下或喝口水再回来，进度和已填答案都会保留。</p>
+                <p>
+                  {remainingSec !== null
+                    ? `倒计时已冻结（剩余 ${formatClock(remainingSec)}），休息一下或喝口水再回来，进度和已填答案都会保留。`
+                    : `计时已停止（当前有效用时 ${formatClock(elapsedSec)}），休息一下或喝口水再回来，进度和已填答案都会保留。`}
+                </p>
                 <button type="button" className="btn btn-primary btn-lg" onClick={togglePause}>
                   <Play size={17} /> 继续练习
                 </button>
@@ -764,7 +813,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
               </div>
             )}
 
-            <div className="question-stem">{q.stem}</div>
+            <div className="question-stem"><RichText text={q.stem} /></div>
 
             {q.type === 'choice' && q.options && (
               <div className={`option-list ${showAnswerArea ? '' : 'is-locked'}`} role="radiogroup" aria-label="选项">
@@ -951,7 +1000,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                         <span className="step-num">{stepIndex + 1}</span>
                         <div>
                           <strong>{step.title}</strong>
-                          <p>{step.content}</p>
+                          <p><RichText text={step.content} /></p>
                         </div>
                       </li>
                     ))}
@@ -962,7 +1011,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                   <Lightbulb size={17} />
                   <div>
                     <strong>方法小结</strong>
-                    <p>{q.explanation}</p>
+                    <p><RichText text={q.explanation} /></p>
                   </div>
                 </div>
 

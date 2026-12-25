@@ -1,7 +1,9 @@
-import type { AppState, PracticeConfig, PracticeMode, PracticeQuestion, WrongQuestion } from '../types'
-import { getKp, getKpLabel, getAllKpsInOrder, stageOfKp } from '../data/curriculum'
+import type { AppState, Difficulty, PracticeConfig, PracticeMode, PracticeQuestion, SubjectId, WrongQuestion } from '../types'
+import { SUBJECTS, SUBJECT_ORDER } from '../data/subjects'
+import { getKp, getKpLabel, getAllKpsInOrder, getSubjectKpsInOrder, stageOfKp } from '../data/curriculum'
 import { generateQuestions, recommendedCount } from './generator'
 import { getDueWrongs, getOverallWeakest, computeKpStat } from './analytics'
+import { shuffle } from './mathHelpers'
 
 export function buildSingleKpConfig(
   _data: AppState,
@@ -55,6 +57,9 @@ export function buildReviewConfig(data: AppState): PracticeConfig | null {
 }
 
 export function restartConfig(data: AppState, config: PracticeConfig): PracticeConfig {
+  if (config.quizSpec) {
+    return buildCustomQuizConfig(data, config.quizSpec)
+  }
   if (config.mode === 'review') {
     if (config.retryWrongIds?.length) {
       const list = data.wrongs.filter((wrong) => config.retryWrongIds?.includes(wrong.id))
@@ -98,6 +103,69 @@ export function buildRetryConfig(_data: AppState, wrongs: WrongQuestion[]): Prac
   }
 }
 
+export interface CustomQuizOptions {
+  subject: 'all' | SubjectId
+  count: number
+  difficulty: 0 | Difficulty
+  timeLimitMin: number
+}
+
+/** 自主组卷 / 限时小测：从对应学科考点池均衡抽取题目，可按难度倾向优先筛选 */
+export function buildCustomQuizConfig(_data: AppState, opts: CustomQuizOptions): PracticeConfig {
+  const targetCount = Math.max(1, Math.min(30, opts.count || 10))
+  const poolKps = (() => {
+    if (opts.subject !== 'all') return shuffle(getSubjectKpsInOrder(opts.subject, 'senior'))
+    // 四科综合时按学科轮询交错排布，保证任意题量都能均衡覆盖数/语/英/物
+    const buckets = SUBJECT_ORDER.map((id) => shuffle(getSubjectKpsInOrder(id, 'senior')))
+    const maxLen = Math.max(...buckets.map((b) => b.length))
+    const interleaved = []
+    for (let i = 0; i < maxLen; i += 1) {
+      for (const bucket of buckets) {
+        if (bucket[i]) interleaved.push(bucket[i])
+      }
+    }
+    return interleaved
+  })()
+
+  const seen = new Set<string>()
+  const picked: PracticeQuestion[] = []
+
+  // 第一轮：优先从各考点轮流抽取符合目标难度的题目，保证覆盖面均衡
+  const perKpTry = opts.difficulty === 0 ? 1 : 4
+  let guard = 0
+  while (picked.length < targetCount && guard < 4) {
+    guard += 1
+    for (const kp of poolKps) {
+      if (picked.length >= targetCount) break
+      const candidates = generateQuestions(kp.id, perKpTry, {
+        excludeStems: Array.from(seen),
+      })
+      const preferred =
+        opts.difficulty === 0
+          ? candidates
+          : candidates.filter((q) => q.difficulty === opts.difficulty)
+      const chosen = preferred[0] ?? (guard >= 2 ? candidates[0] : undefined)
+      if (chosen && !seen.has(chosen.stem.trim())) {
+        seen.add(chosen.stem.trim())
+        picked.push(chosen)
+      }
+    }
+  }
+
+  const label = opts.subject === 'all' ? '四科综合' : `高中${SUBJECTS[opts.subject].name}`
+  const timeSuffix = opts.timeLimitMin > 0 ? ` · ${opts.timeLimitMin} 分钟` : ''
+  return {
+    mode: 'practice',
+    title: `${label}小测 · ${picked.length} 道${timeSuffix}`,
+    subject: opts.subject === 'all' ? 'mixed' : opts.subject,
+    kpId: picked[0]?.kpId ?? poolKps[0]?.id ?? 'smath-func',
+    count: picked.length,
+    questions: picked,
+    timeLimitSec: opts.timeLimitMin > 0 ? opts.timeLimitMin * 60 : undefined,
+    quizSpec: { ...opts },
+  }
+}
+
 export function configForWrong(data: AppState, wrong: WrongQuestion): PracticeConfig {
   return buildSingleKpConfig(data, wrong.kpId, 'similar', wrong.id)
 }
@@ -106,6 +174,7 @@ export function modeLabel(mode: PracticeMode): string {
   if (mode === 'review') return '错题复习'
   if (mode === 'similar') return '同类题巩固'
   if (mode === 'lesson') return '引导练习'
+  if (mode === 'practice') return '随堂小测'
   return '专项练习'
 }
 
@@ -113,6 +182,12 @@ export function configSubtitle(config: PracticeConfig): string {
   if (config.mode === 'review') {
     if (config.retryWrongIds?.length) return '每题都来自你筛选出的错题，答对后自动更新复习计划'
     return '每题都来自到期错题，答对后自动更新复习计划'
+  }
+  if (config.mode === 'practice') {
+    if (config.timeLimitSec && config.timeLimitSec > 0) {
+      return `限时 ${Math.round(config.timeLimitSec / 60)} 分钟模拟小测，到时自动交卷结算`
+    }
+    return '跨考点自主组卷练习，检验综合掌握情况'
   }
   if (config.mode === 'similar') return '围绕同一考点换数字、换情境，检验是不是真的会了'
   if (config.mode === 'lesson') return '先想再答，卡住时用提示搭个台阶'

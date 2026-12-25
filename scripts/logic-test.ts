@@ -4,7 +4,7 @@ import { isAnswerCorrect } from '../src/lib/grading'
 import { parseBatchText, BATCH_EXAMPLE, suggestKp, detectSubject, parseOptionsText, parseWrongBlock } from '../src/lib/matcher'
 import { cleanText, groupQuestionBlocks } from '../src/lib/textLayout'
 import { computeKpStat, computeSubjectStat, computeAllSubjectStats, getLevelInfo, getXp, getBadges, getUpcomingReviews } from '../src/lib/analytics'
-import { buildReviewConfig, buildSingleKpConfig, restartConfig, buildRetryConfig } from '../src/lib/practice'
+import { buildReviewConfig, buildSingleKpConfig, restartConfig, buildRetryConfig, buildCustomQuizConfig } from '../src/lib/practice'
 import { computeWeeklyReport } from '../src/lib/weekly'
 import { findDuplicateWrong, stemSimilarity } from '../src/lib/dedupe'
 import { buildWorksheetHtml } from '../src/lib/worksheet'
@@ -276,6 +276,21 @@ if (!csv.includes('自定义标签') || !csv.includes('反思笔记')) fail('csv
 if (!csv.includes('高频易错') || !csv.includes('期中')) fail('csv missing seed custom tags')
 if (!csv.includes('刹车题第一步永远先算')) fail('csv missing reflection note')
 ok('dedupe, reflection worksheet & CSV export checked')
+
+// 5e. Custom timed quiz builder
+const mixedQuiz = buildCustomQuizConfig(seed, { subject: 'all', count: 10, difficulty: 0, timeLimitMin: 15 })
+if (mixedQuiz.mode !== 'practice' || mixedQuiz.subject !== 'mixed') fail(`mixedQuiz meta wrong: ${mixedQuiz.mode}/${mixedQuiz.subject}`)
+if ((mixedQuiz.questions?.length ?? 0) !== 10) fail(`mixedQuiz expected 10 questions, got ${mixedQuiz.questions?.length}`)
+if (mixedQuiz.timeLimitSec !== 900) fail(`mixedQuiz timeLimitSec wrong: ${mixedQuiz.timeLimitSec}`)
+const uniqueQuizSubjects = new Set((mixedQuiz.questions ?? []).map((q) => q.subject))
+if (uniqueQuizSubjects.size < 3) fail(`mixedQuiz should cover multiple subjects, got ${Array.from(uniqueQuizSubjects).join(',')}`)
+const phyQuiz = buildCustomQuizConfig(seed, { subject: 'physics', count: 6, difficulty: 2, timeLimitMin: 0 })
+if (phyQuiz.subject !== 'physics' || phyQuiz.timeLimitSec !== undefined) fail('phyQuiz meta wrong')
+if ((phyQuiz.questions?.length ?? 0) !== 6) fail(`phyQuiz expected 6 questions, got ${phyQuiz.questions?.length}`)
+if (!(phyQuiz.questions ?? []).every((q) => q.subject === 'physics')) fail('phyQuiz leaked non-physics question')
+const phyRestart = restartConfig(seed, phyQuiz)
+if (phyRestart.quizSpec?.subject !== 'physics' || phyRestart.questions?.length !== 6) fail('restartConfig lost quizSpec')
+ok('custom timed quiz builder checked')
 
 console.log(failures ? `\n${failures} FAILURES` : '\nALL LOGIC CHECKS PASSED')
 process.exit(failures ? 1 : 0)

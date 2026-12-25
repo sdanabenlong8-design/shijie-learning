@@ -15,6 +15,7 @@ import {
   Route,
   Sparkles,
   Target,
+  Timer,
   TrendingUp,
 } from 'lucide-react'
 import type { LessonTab, PracticeConfig, SubjectId } from '../types'
@@ -24,6 +25,8 @@ import { computeKpStat, diagnoseKp } from '../lib/analytics'
 import { recommendedCount } from '../lib/generator'
 import { buildSingleKpConfig } from '../lib/practice'
 import { useApp } from '../state/AppContext'
+import PhysicsDiagram from '../components/PhysicsDiagram'
+import RichText from '../components/RichText'
 import { MasteryBadge, ProgressRing, SubjectBadge, ToneBadge } from '../components/ui'
 
 interface LessonsProps {
@@ -33,6 +36,8 @@ interface LessonsProps {
   onSelectKp: (kpId: string) => void
   onStartPractice: (config: PracticeConfig) => void
   onOpenInsights: (subject: SubjectId) => void
+  onOpenFlashcards: (subject: SubjectId) => void
+  onOpenCustomQuiz: (subject: SubjectId) => void
 }
 
 const TABS: { id: LessonTab; label: string; icon: typeof BookOpen; hint: string }[] = [
@@ -41,7 +46,16 @@ const TABS: { id: LessonTab; label: string; icon: typeof BookOpen; hint: string 
   { id: 'practice', label: '引导练习', icon: Play, hint: '同类题检验，错了先给提示' },
 ]
 
-export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPractice, onOpenInsights }: LessonsProps) {
+export default function Lessons({
+  kpId,
+  tab,
+  onTabChange,
+  onSelectKp,
+  onStartPractice,
+  onOpenInsights,
+  onOpenFlashcards,
+  onOpenCustomQuiz,
+}: LessonsProps) {
   const { data, stage, notify } = useApp()
   const kp = getKp(kpId)
   const subject = SUBJECTS[kp.subject]
@@ -88,6 +102,14 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
             左边是按掌握度排出的待突破考点。每个考点都按“知识锦囊 → 例题拆解 → 引导练习”三步走。
             {stage === 'senior' && <> 当前：高中 · {REGION.label}，{REGION.examMode}，{REGION.examPaper}。</>}
           </p>
+        </div>
+        <div className="page-intro-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenFlashcards(kp.subject)}>
+            <Layers size={15} /> {subject.name}闪卡速记
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenCustomQuiz(kp.subject)}>
+            <Timer size={15} /> {subject.name}限时小测
+          </button>
         </div>
       </div>
 
@@ -183,6 +205,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
 
           {tab === 'knowledge' && (
             <div className="knowledge-grid">
+              {kp.subject === 'physics' && <PhysicsDiagram kpId={kp.id} />}
               <section className="card knowledge-card">
                 <div className="knowledge-head">
                   <span className="knowledge-icon green"><Compass size={19} /></span>
@@ -192,7 +215,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
                   {kp.knowledge.core.map((line, index) => (
                     <li key={index}>
                       <span className="concept-num">{index + 1}</span>
-                      <p>{line}</p>
+                      <p><RichText text={line} /></p>
                     </li>
                   ))}
                 </ul>
@@ -209,7 +232,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
                       <span className="method-num">{index + 1}</span>
                       <div>
                         <strong>{step.title}</strong>
-                        <p>{step.detail}</p>
+                        <p><RichText text={step.detail} /></p>
                       </div>
                     </li>
                   ))}
@@ -225,7 +248,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
                   {kp.knowledge.pitfalls.map((line, index) => (
                     <li key={index}>
                       <span className="pitfall-x">×</span>
-                      <p>{line}</p>
+                      <p><RichText text={line} /></p>
                     </li>
                   ))}
                 </ul>
@@ -275,7 +298,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
 
               <div className="example-stem">
                 <span className="example-label">例题</span>
-                <p>{kp.example.stem}</p>
+                <p><RichText text={kp.example.stem} /></p>
               </div>
 
               <div className="example-steps">
@@ -288,7 +311,7 @@ export default function Lessons({ kpId, tab, onTabChange, onSelectKp, onStartPra
                         <div className="example-step-body">
                           <span className="example-step-kicker">第 {index + 1} 步</span>
                           <strong>{step.title}</strong>
-                          <p>{step.content}</p>
+                          <p><RichText text={step.content} /></p>
                         </div>
                       ) : (
                         <div className="example-step-placeholder">

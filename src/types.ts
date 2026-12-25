@@ -188,6 +188,15 @@ export interface PracticeConfig {
   reviewWrongIds?: string[]
   /** 错题重练：记录参与重练的错题 id，便于「再来一组」时按同一批错题重新出题 */
   retryWrongIds?: string[]
+  /** 限时小测 / 自主组卷：倒计时上限（秒）；不设则为自由计时 */
+  timeLimitSec?: number
+  /** 自主组卷：记录组卷条件，便于「再来一组」按相同规格重新抽题 */
+  quizSpec?: {
+    subject: 'all' | SubjectId
+    count: number
+    difficulty: 0 | Difficulty
+    timeLimitMin: number
+  }
 }
 
 export interface PracticeResultItem {
