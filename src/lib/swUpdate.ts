@@ -68,14 +68,6 @@ export function registerServiceWorker() {
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') registration.update().catch(() => {})
         })
-
-        // 离线预热：页面加载完成后，让 SW 在后台把 OCR / PDF 等按需脚本补进缓存
-        const warm = () => {
-          const target = registration.active || navigator.serviceWorker.controller
-          target?.postMessage({ type: 'WARM_CACHE' })
-        }
-        if (document.readyState === 'complete') window.setTimeout(warm, 2500)
-        else window.addEventListener('load', () => window.setTimeout(warm, 2500), { once: true })
       })
       .catch(() => {
         // 浏览器不支持或禁用了 Service Worker 时忽略，不影响正常使用
