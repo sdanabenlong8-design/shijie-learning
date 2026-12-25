@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  AlertTriangle,
   Check,
   ClipboardPaste,
   FileUp,
@@ -18,8 +19,9 @@ import type { Difficulty, ErrorReason, QuestionType, SubjectId, WrongQuestion } 
 import { ERROR_REASONS } from '../types'
 import { REGION, SENIOR_TEXTBOOKS, SUBJECTS, SUBJECT_ORDER, stageLabel } from '../data/subjects'
 import { getKp, getKpLabel, getSubjectKpsInOrder } from '../data/curriculum'
+import { findDuplicateWrong } from '../lib/dedupe'
 import { BATCH_EXAMPLE, parseBatchText, suggestKp, toChoiceLetter, type ParsedWrongDraft } from '../lib/matcher'
-import { compressImage, formatFileSize } from '../lib/utils'
+import { compressImage, formatDate, formatFileSize, truncate } from '../lib/utils'
 import { useApp, type NewWrongInput } from '../state/AppContext'
 import FileImportPanel from './FileImportPanel'
 import { Modal, ReasonChip, SubjectBadge } from './ui'
@@ -54,7 +56,7 @@ function TypeButton({
 }
 
 export default function ImportModal({ onClose, editing, initial, onImported }: ImportModalProps) {
-  const { stage, addWrongs, updateWrong, notify } = useApp()
+  const { data, stage, addWrongs, updateWrong, notify } = useApp()
   const isEditing = Boolean(editing)
   const [tab, setTab] = useState<'single' | 'batch' | 'file'>('single')
 
@@ -74,11 +76,17 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const [difficulty, setDifficulty] = useState<Difficulty>(editing?.difficulty ?? 2)
   const [source, setSource] = useState(editing?.source ?? '')
   const [analysis, setAnalysis] = useState(editing?.analysis ?? '')
+  const [reflection, setReflection] = useState(editing?.reflection ?? '')
   const [imageDataUrl, setImageDataUrl] = useState(editing?.imageDataUrl ?? '')
   const [imageBusy, setImageBusy] = useState(false)
   const [imageError, setImageError] = useState('')
   const [formErrors, setFormErrors] = useState<string[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const singleDuplicate = useMemo(
+    () => findDuplicateWrong(stem, data.wrongs, editing?.id),
+    [stem, data.wrongs, editing?.id],
+  )
 
   /* ---------------- Batch state ---------------- */
   const [batchText, setBatchText] = useState('')
@@ -100,7 +108,23 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
         }),
     [parsed, removedIds, overrides, stage],
   )
+  const batchDuplicates = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof findDuplicateWrong>>()
+    for (const item of effectiveItems) {
+      const match = findDuplicateWrong(item.stem, data.wrongs)
+      if (match) map.set(item.tempId, match)
+    }
+    return map
+  }, [effectiveItems, data.wrongs])
   const validItems = effectiveItems.filter((item) => item.errors.length === 0)
+  const skipBatchDuplicates = () => {
+    if (!batchDuplicates.size) return
+    setRemovedIds((prev) => {
+      const next = new Set(prev)
+      for (const id of batchDuplicates.keys()) next.add(id)
+      return next
+    })
+  }
 
   /* ---------------- Helpers ---------------- */
   const kpGroups = useMemo(() => {
@@ -198,6 +222,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       difficulty,
       source: source.trim() || (isEditing ? editing?.source : '手动录入') || '手动录入',
       analysis: analysis.trim() || undefined,
+      reflection: reflection.trim() || undefined,
       imageDataUrl: imageDataUrl || undefined,
     }
     if (isEditing && editing) {
@@ -367,6 +392,17 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                 onChange={(event) => handleStemChange(event.target.value)}
                 placeholder={stage === 'senior' ? '例如：已知集合 A＝{x | x²－3x－4＜0}，B＝{x | x＞1}，则 A∩B＝（  ）' : '例如：一本故事书有 120 页，小明第一天看了全书的 1/4，第二天看了 30 页，还剩多少页没看？'}
               />
+              {singleDuplicate && (
+                <div className="dup-alert" role="status">
+                  <AlertTriangle size={15} />
+                  <div>
+                    <strong>疑似重复（相似度 {Math.round(singleDuplicate.similarity * 100)}%）</strong>
+                    <p>
+                      错题本里已有相似题（{formatDate(singleDuplicate.wrong.createdAt)} 录入）：「{truncate(singleDuplicate.wrong.stem, 56)}」
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {type === 'choice' && (
@@ -501,6 +537,18 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
               />
             </div>
 
+            <div className="field">
+              <label className="label" htmlFor="import-reflection">我的反思笔记 <span className="label-soft">选填 · 下次怎么避坑</span></label>
+              <textarea
+                id="import-reflection"
+                className="textarea"
+                rows={2}
+                value={reflection}
+                onChange={(event) => setReflection(event.target.value)}
+                placeholder="例如：以后见到“还剩”“比……多”先圈关键词，再画线段图。"
+              />
+            </div>
+
             {formErrors.length > 0 && (
               <div className="form-errors" role="alert">
                 <strong>还差一点，请检查：</strong>
@@ -590,9 +638,17 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
               <div className="batch-preview-head">
                 <strong>识别预览</strong>
                 {batchText.trim() && (
-                  <span className="batch-summary">
-                    识别 {effectiveItems.length} 道 · 可导入 <b>{validItems.length}</b> 道
-                  </span>
+                  <div className="batch-preview-meta">
+                    <span className="batch-summary">
+                      识别 {effectiveItems.length} 道 · 可导入 <b>{validItems.length}</b> 道
+                      {batchDuplicates.size > 0 ? ` · 疑似重复 ${batchDuplicates.size} 道` : ''}
+                    </span>
+                    {batchDuplicates.size > 0 && (
+                      <button type="button" className="btn btn-ghost btn-sm dup-skip-btn" onClick={skipBatchDuplicates}>
+                        一键跳过重复
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               {!batchText.trim() && (
@@ -615,8 +671,9 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                     const subjectOptions = getSubjectKpsInOrder(item.subject, stage)
                     const groups = new Map<string, typeof subjectOptions>()
                     for (const kp of subjectOptions) groups.set(kp.module, [...(groups.get(kp.module) ?? []), kp])
+                    const dup = batchDuplicates.get(item.tempId)
                     return (
-                      <div className={`batch-item ${item.errors.length ? 'has-error' : ''}`} key={item.tempId}>
+                      <div className={`batch-item ${item.errors.length ? 'has-error' : ''} ${dup ? 'is-dup' : ''}`} key={item.tempId}>
                         <div className="batch-item-top">
                           <span className="batch-index">{index + 1}</span>
                           <select
@@ -652,6 +709,12 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                           </button>
                         </div>
                         <p className="batch-stem">{item.stem || '（缺少题目内容）'}</p>
+                        {dup && (
+                          <div className="dup-chip">
+                            <AlertTriangle size={13} />
+                            <span>疑似重复（{Math.round(dup.similarity * 100)}%）· 已有「{truncate(dup.wrong.stem, 28)}」</span>
+                          </div>
+                        )}
                         <div className="batch-answers">
                           <span>孩子：<b>{item.studentAnswer}</b></span>
                           <span>正确：<b className="right-text">{item.correctAnswer || '—'}</b></span>

@@ -23,7 +23,7 @@ export type NewWrongInput = Pick<
   WrongQuestion,
   'subject' | 'kpId' | 'stem' | 'studentAnswer' | 'correctAnswer' | 'errorReasons' | 'difficulty' | 'type'
 > &
-  Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'source' | 'imageDataUrl'>>
+  Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'reflection' | 'source' | 'imageDataUrl'>>
 
 interface AppContextValue {
   /** 已按当前学段过滤后的数据（小学与高中互不干扰） */
@@ -32,7 +32,9 @@ interface AppContextValue {
   stage: Stage
   addWrongs: (inputs: NewWrongInput[]) => WrongQuestion[]
   updateWrong: (id: string, patch: Partial<WrongQuestion>) => void
+  updateWrongsBatch: (ids: string[], patch: Partial<WrongQuestion>) => void
   deleteWrong: (id: string) => void
+  deleteWrongsBatch: (ids: string[]) => void
   recordAttempt: (attempt: Omit<Attempt, 'id'>) => void
   completeSession: (
     session: Omit<SessionSummary, 'id'>,
@@ -229,8 +231,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  const updateWrongsBatch = useCallback((ids: string[], patch: Partial<WrongQuestion>) => {
+    if (!ids.length) return
+    const idSet = new Set(ids)
+    const now = Date.now()
+    setData((prev) => ({
+      ...prev,
+      wrongs: prev.wrongs.map((wrong) =>
+        idSet.has(wrong.id) ? { ...wrong, ...patch, id: wrong.id, updatedAt: now } : wrong,
+      ),
+    }))
+  }, [])
+
   const deleteWrong = useCallback((id: string) => {
     setData((prev) => ({ ...prev, wrongs: prev.wrongs.filter((wrong) => wrong.id !== id) }))
+  }, [])
+
+  const deleteWrongsBatch = useCallback((ids: string[]) => {
+    if (!ids.length) return
+    const idSet = new Set(ids)
+    setData((prev) => ({ ...prev, wrongs: prev.wrongs.filter((wrong) => !idSet.has(wrong.id)) }))
   }, [])
 
   const recordAttempt = useCallback((attempt: Omit<Attempt, 'id'>) => {
@@ -337,7 +357,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stage,
       addWrongs,
       updateWrong,
+      updateWrongsBatch,
       deleteWrong,
+      deleteWrongsBatch,
       recordAttempt,
       completeSession,
       updateProfile,
@@ -356,7 +378,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stage,
       addWrongs,
       updateWrong,
+      updateWrongsBatch,
       deleteWrong,
+      deleteWrongsBatch,
       recordAttempt,
       completeSession,
       updateProfile,

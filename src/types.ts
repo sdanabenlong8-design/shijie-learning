@@ -109,6 +109,8 @@ export interface WrongQuestion {
   studentAnswer: string
   correctAnswer: string
   analysis?: string
+  /** 孩子自己的反思笔记（如“下次先画线段图再列式”） */
+  reflection?: string
   errorReasons: ErrorReason[]
   difficulty: Difficulty
   status: WrongStatus

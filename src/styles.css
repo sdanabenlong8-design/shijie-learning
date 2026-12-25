@@ -8455,6 +8455,511 @@ img {
   }
 }
 
+/* ---------------- 去重提示与批量管理 ---------------- */
+
+.filter-right .select {
+  width: auto;
+  min-width: 108px;
+}
+
+.dup-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid #f0d39a;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #7b4e10;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.dup-alert svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #c27c16;
+}
+
+.dup-alert strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12.5px;
+}
+
+.dup-alert p {
+  margin: 0;
+}
+
+.dup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #f0d39a;
+  border-radius: 999px;
+  background: #fff8e8;
+  color: #7b4e10;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.dup-chip svg {
+  flex-shrink: 0;
+  color: #c27c16;
+}
+
+.batch-item.is-dup,
+.file-draft.is-dup {
+  border-color: #e9c983;
+}
+
+.batch-preview-meta,
+.file-summary-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dup-skip-btn {
+  color: #8a560f;
+  background: #fff4da;
+  border: 1px solid #f0d39a;
+}
+
+.dup-skip-btn:hover {
+  background: #fdeac1;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border: 1px solid #c7dece;
+  background: linear-gradient(135deg, #f3faf5 0%, #ffffff 100%);
+}
+
+.bulk-bar-left,
+.bulk-bar-actions,
+.bulk-delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bulk-count {
+  font-size: 13px;
+  color: var(--ink-soft, #4b5d54);
+}
+
+.bulk-count b {
+  color: var(--forest, #234d3b);
+}
+
+.wrong-card.is-bulk {
+  cursor: pointer;
+}
+
+.wrong-card.is-selected {
+  border-color: var(--forest, #234d3b);
+  background: #f5fbf7;
+  box-shadow: 0 0 0 2px rgba(35, 77, 59, 0.14);
+}
+
+.bulk-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #b9c8bf;
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.bulk-checkbox.is-checked {
+  border-color: var(--forest, #234d3b);
+  background: var(--forest, #234d3b);
+}
+
+.is-bulk-active {
+  border-color: var(--forest, #234d3b);
+  color: var(--forest, #234d3b);
+}
+
+/* ---------------- 反思笔记 ---------------- */
+
+.wrong-reflection {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid #2e6b4f;
+  border-radius: 0 8px 8px 0;
+  background: #f4f9f6;
+  color: #26503c;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.wrong-reflection svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.detail-reflection {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid #d5e5da;
+  border-radius: 14px;
+  background: #f7fbf8;
+}
+
+.detail-reflection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.detail-reflection-head h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  color: #234d3b;
+}
+
+.detail-reflection-text {
+  margin: 0;
+  color: #1f3329;
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.detail-reflection-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-reflection-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---------------- 图片旋转与拖框裁剪 ---------------- */
+
+.file-crop-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--ink-soft, #4b5d54);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.file-crop-toggle input {
+  accent-color: var(--forest, #234d3b);
+}
+
+.cropper-panel {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid #d5e2d9;
+  border-radius: 16px;
+  background: #fbfaf6;
+}
+
+.cropper-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cropper-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 3px;
+  font-size: 14px;
+  color: #1c2a24;
+}
+
+.cropper-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #5b6b63;
+}
+
+.cropper-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cropper-meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: #5b6b63;
+}
+
+.cropper-viewport {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: #1b2420;
+  overflow: hidden;
+}
+
+.cropper-stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 420px;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.cropper-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+}
+
+.cropper-box {
+  position: absolute;
+  border: 2px solid #5ee29b;
+  box-shadow: 0 0 0 9999px rgba(14, 24, 19, 0.54);
+  cursor: move;
+}
+
+.cropper-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #234d3b;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.cropper-handle.is-nw { left: -7px; top: -7px; cursor: nwse-resize; }
+.cropper-handle.is-ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.cropper-handle.is-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.cropper-handle.is-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+
+.cropper-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---------------- 练习手写草稿板与暂停计时 ---------------- */
+
+.practice-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.practice-tool-btn.is-active {
+  background: #e6f2ea;
+  color: #1f4c38;
+}
+
+.practice-timer-btn {
+  font-variant-numeric: tabular-nums;
+  color: #344a40;
+}
+
+.practice-timer-btn.is-paused {
+  background: #fff3d6;
+  color: #8b5610;
+}
+
+.practice-paused {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 46px 20px;
+  gap: 10px;
+}
+
+.practice-paused-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: #fff3d6;
+  color: #9e6212;
+  margin-bottom: 4px;
+}
+
+.practice-paused h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.practice-paused p {
+  max-width: 420px;
+  margin: 0 0 10px;
+  color: #5b6b63;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.scratchpad {
+  margin-top: 18px;
+  border: 1px solid #d5e2d9;
+  border-radius: 16px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+
+.scratchpad-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #e6dfd0;
+  background: #f6f2e8;
+}
+
+.scratchpad-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #234d3b;
+}
+
+.scratchpad-title span {
+  font-size: 11.5px;
+  color: #6f7c75;
+}
+
+.scratchpad-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.scratchpad-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.color-dot {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.color-dot.is-active {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #234d3b;
+}
+
+.scratchpad-tools .is-tool-active {
+  background: #e6f2ea;
+  color: #1f4c38;
+}
+
+.scratchpad-stage {
+  position: relative;
+  height: 230px;
+  background-color: #fffdf7;
+  background-image:
+    linear-gradient(to right, rgba(35, 77, 59, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(35, 77, 59, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.scratchpad-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.scratchpad-canvas.is-eraser {
+  cursor: cell;
+}
+
+.scratchpad-placeholder {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  color: #a3ada7;
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .bulk-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cropper-meta {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .practice-top-actions {
+    gap: 4px;
+  }
+
+  .scratchpad-title span {
+    display: none;
+  }
+
+  .scratchpad-stage {
+    height: 190px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

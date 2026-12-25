@@ -130,15 +130,39 @@ try {
   log('wrong book lists wrongs', cards > 0, `cards=${cards}`)
   await page.screenshot({ path: path.join(shots, '02-wrongbook.png'), fullPage: true })
 
-  // 3. Wrong detail modal
+  // 3. Wrong detail modal + reflection note
   await page.locator('.wrong-card').first().click()
   await page.waitForSelector('.modal, [role="dialog"]', { timeout: 5000 }).catch(() => {})
   await page.waitForTimeout(300)
   const modalVisible = await page.locator('.modal').count()
   log('wrong detail modal opens', modalVisible > 0, `modals=${modalVisible}`)
+  await page.locator('.detail-reflection button', { hasText: /写一句避坑提醒|修改笔记/ }).click()
+  await page.locator('.detail-reflection textarea').fill('下次见到百分数先圈出单位“1”再列式')
+  await page.locator('.detail-reflection button', { hasText: '保存笔记' }).click()
+  await page.waitForTimeout(300)
+  const reflectionText = await page.locator('.detail-reflection-text').innerText().catch(() => '')
   await page.screenshot({ path: path.join(shots, '03-wrong-detail.png') })
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
+  const cardReflectionCount = await page.locator('.wrong-card .wrong-reflection').count()
+  log('wrong reflection note saves and renders on card', reflectionText.includes('单位“1”') && cardReflectionCount >= 1, `cardsWithRefl=${cardReflectionCount}`)
+
+  // 3b. Wrong book filter by reason / difficulty and sort
+  const totalBeforeFilter = await page.locator('.wrong-card').count()
+  await page.locator('select[aria-label="按错因筛选"]').selectOption('审题失误')
+  await page.waitForTimeout(200)
+  const reasonFiltered = await page.locator('.wrong-card').count()
+  await page.locator('select[aria-label="按错因筛选"]').selectOption('all')
+  await page.locator('select[aria-label="按难度筛选"]').selectOption('2')
+  await page.waitForTimeout(200)
+  const diffFiltered = await page.locator('.wrong-card').count()
+  await page.locator('select[aria-label="按难度筛选"]').selectOption('all')
+  await page.locator('select[aria-label="排序方式"]').selectOption('difficulty-desc')
+  await page.waitForTimeout(200)
+  const firstStars = await page.locator('.wrong-card').first().locator('.stars .filled, .stars svg').count()
+  await page.locator('select[aria-label="排序方式"]').selectOption('newest')
+  await page.waitForTimeout(200)
+  log('wrong book filters by reason/difficulty and sorts', reasonFiltered > 0 && reasonFiltered <= totalBeforeFilter && diffFiltered > 0 && diffFiltered <= totalBeforeFilter && firstStars > 0, `total=${totalBeforeFilter} reason=${reasonFiltered} diff2=${diffFiltered}`)
 
   // 4. Import single
   await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
@@ -172,6 +196,26 @@ try {
   const s2 = await state(page)
   log('batch import saved', s2.wrongs.length > beforeBatch, `before=${beforeBatch} after=${s2.wrongs.length} btn="${batchLabel}"`)
   await page.screenshot({ path: path.join(shots, '07-after-batch-import.png') })
+
+  // 5b. Dedupe detection (single + batch skip)
+  await page.locator('.side-quick-btn', { hasText: '导入错题' }).click()
+  await page.waitForSelector('.import-tabs')
+  await page.locator('#import-stem').fill('计算：3/8 + 1/8 = ____（结果化成最简分数）')
+  await page.waitForTimeout(200)
+  const singleDupText = await page.locator('.dup-alert').innerText().catch(() => '')
+  await page.getByRole('tab', { name: /批量粘贴/ }).click()
+  await page.getByRole('button', { name: /填入示例|先用示例/ }).first().click()
+  await page.waitForTimeout(300)
+  const batchDupCountBefore = await page.locator('.batch-item.is-dup').count()
+  const skipDupBtn = page.locator('.dup-skip-btn')
+  if (await skipDupBtn.count()) {
+    await skipDupBtn.click()
+    await page.waitForTimeout(200)
+  }
+  const batchItemsAfterSkip = await page.locator('.batch-item').count()
+  log('import detects duplicates and supports one-click skip', singleDupText.includes('疑似重复') && batchDupCountBefore === 3 && batchItemsAfterSkip === 0, `singleDup=${singleDupText.includes('疑似重复')} batchDup=${batchDupCountBefore} afterSkip=${batchItemsAfterSkip}`)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
 
   // 6. Insights
   await page.locator('.side-nav-item', { hasText: '学情分析' }).click()
@@ -378,7 +422,8 @@ try {
           await page.keyboard.press('Enter')
           await page.waitForTimeout(450)
           const feedbackShown = (await page.locator('.feedback-panel').count()) > 0
-          log('keyboard Enter submits choice answer', feedbackShown, '')
+          const retryShown = (await page.locator('.retry-box').count()) > 0
+          log('keyboard Enter submits choice answer', feedbackShown || retryShown, feedbackShown ? 'feedback' : retryShown ? 'retry' : 'none')
           if (feedbackShown) {
             if (await page.locator('.feedback-panel.is-correct').count()) {
               correctPhaseSeen += 1
@@ -666,6 +711,26 @@ try {
   }
   const imgDraftsAfterRetry = await page.locator('.file-draft').count()
   log('image can be re-recognized', retryImgCount > 0 && imgDraftsAfterRetry === 4, `btn=${retryImgCount} drafts=${imgDraftsAfterRetry}`)
+  // 裁剪 / 旋转重识别：打开裁剪面板 → 右转 90° → 左转回 0° → 确认裁剪并识别
+  const cropBtn = page.locator('.file-drop-actions button', { hasText: '裁剪 / 旋转重识别' })
+  if (await cropBtn.count()) {
+    await cropBtn.click()
+    await page.waitForSelector('.cropper-panel', { timeout: 10000 })
+    await page.locator('.cropper-toolbar button', { hasText: '向右转 90°' }).click()
+    await page.waitForTimeout(200)
+    const rotatedMeta = await page.locator('.cropper-meta').innerText().catch(() => '')
+    await page.screenshot({ path: path.join(shots, '32b-image-cropper.png') })
+    await page.locator('.cropper-toolbar button', { hasText: '向左转 90°' }).click()
+    await page.waitForTimeout(200)
+    await page.locator('.cropper-actions button', { hasText: '确认裁剪并识别' }).click()
+    await page.waitForSelector('.file-progress', { timeout: 10000 }).catch(() => {})
+    await page.waitForFunction(() => !document.querySelector('.file-progress'), null, { timeout: 120000 })
+    await page.waitForTimeout(300)
+    const draftsAfterCrop = await page.locator('.file-draft').count()
+    log('image cropper rotates and re-recognizes', rotatedMeta.includes('90°') && draftsAfterCrop === 4, `meta="${rotatedMeta}" drafts=${draftsAfterCrop}`)
+  } else {
+    log('image cropper rotates and re-recognizes', false, 'crop button missing')
+  }
   await page.screenshot({ path: path.join(shots, '32-file-import-image.png') })
   await fillDraft(0, { correct: 'A', type: 'choice' })
   await fillDraft(1, { correct: '80' })
@@ -869,12 +934,31 @@ try {
   await popup.close()
   log('worksheet export opens printable sheet with answers toggle', wsQuestions === 16 && wsAnswersHidden && wsAnswersShown && wsText.includes('参考答案') && wsText.includes('打印 / 另存为 PDF'), `questions=${wsQuestions} title=${wsTitle}`)
 
-  // 15. Retry wrongs (online re-practice from filtered wrongs)
+  // 15. Retry wrongs (online re-practice from filtered wrongs) + scratchpad + pause timer
   await page.locator('.filter-right button', { hasText: '重练错题' }).click()
   await page.waitForSelector('.practice-card', { timeout: 10000 })
   const retryIntro = await page.locator('.practice-intro').innerText()
   const retryCard = await page.locator('.practice-card').innerText()
+  await page.locator('.practice-tool-btn', { hasText: '草稿纸' }).click()
+  await page.waitForSelector('.scratchpad-canvas', { timeout: 5000 })
+  const padBox = await page.locator('.scratchpad-canvas').boundingBox()
+  if (padBox) {
+    await page.mouse.move(padBox.x + 40, padBox.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(padBox.x + 140, padBox.y + 90)
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+  }
+  const undoEnabled = !(await page.locator('.scratchpad button', { hasText: '撤销' }).isDisabled())
   await page.screenshot({ path: path.join(shots, '44-retry-practice.png') })
+  log('practice scratchpad opens and records strokes', undoEnabled, `undoEnabled=${undoEnabled}`)
+  await page.locator('.practice-timer-btn').click()
+  await page.waitForSelector('.practice-paused', { timeout: 5000 })
+  const pausedHidden = (await page.locator('.question-stem').count()) === 0
+  await page.locator('.practice-paused button', { hasText: '继续练习' }).click()
+  await page.waitForSelector('.question-stem', { timeout: 5000 })
+  const resumedVisible = (await page.locator('.question-stem').count()) > 0
+  log('practice pause hides question and resumes cleanly', pausedHidden && resumedVisible, `hidden=${pausedHidden} resumed=${resumedVisible}`)
   await page.locator('.practice-exit').click()
   await page.waitForTimeout(300)
   const leaveBtn = page.locator('.modal button', { hasText: '离开练习' }).first()
@@ -883,6 +967,20 @@ try {
     await page.waitForTimeout(500)
   }
   log('retry wrongs starts practice from filtered wrongs', retryIntro.includes('错题重练') && retryIntro.includes('答对后自动更新复习计划') && retryCard.includes('来自错题重练'), retryIntro.replace(/\n/g, ' / ').slice(0, 70))
+
+  // 16. Bulk manage in wrong book (select 2 -> mark mastered)
+  await page.locator('.filter-right button', { hasText: '批量管理' }).click()
+  await page.waitForSelector('.bulk-bar', { timeout: 5000 })
+  await page.locator('.wrong-card').nth(0).click()
+  await page.locator('.wrong-card').nth(1).click()
+  await page.waitForTimeout(200)
+  const bulkSelectedText = await page.locator('.bulk-count').innerText()
+  await page.screenshot({ path: path.join(shots, '45-wrongbook-bulk.png') })
+  await page.locator('.bulk-bar-actions button', { hasText: '标记已掌握' }).click()
+  await page.waitForTimeout(400)
+  const sAfterBulk = await state(page)
+  const seniorMasteredAfterBulk = sAfterBulk.wrongs.filter((w) => isSeniorKp(w.kpId) && w.status === 'mastered').length
+  log('wrong book bulk mode marks selected wrongs mastered', bulkSelectedText.includes('2') && seniorMasteredAfterBulk >= 2, `selected="${bulkSelectedText}" mastered=${seniorMasteredAfterBulk}`)
 
   await ctx.close()
 

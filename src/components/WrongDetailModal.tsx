@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  Check,
   CheckCircle2,
   Image as ImageIcon,
   Lightbulb,
+  NotebookPen,
   PencilLine,
   RefreshCw,
   Target,
@@ -38,6 +40,20 @@ export default function WrongDetailModal({
 }: WrongDetailModalProps) {
   const { updateWrong, deleteWrong, notify } = useApp()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [reflectionDraft, setReflectionDraft] = useState(wrong.reflection ?? '')
+  const [editingReflection, setEditingReflection] = useState(false)
+
+  useEffect(() => {
+    setReflectionDraft(wrong.reflection ?? '')
+    setEditingReflection(false)
+  }, [wrong.id, wrong.reflection])
+
+  const saveReflection = () => {
+    const trimmed = reflectionDraft.trim()
+    updateWrong(wrong.id, { reflection: trimmed || undefined })
+    setEditingReflection(false)
+    notify(trimmed ? '反思笔记已保存。' : '已清空反思笔记。', 'success')
+  }
   const kp = getKp(wrong.kpId)
   const subject = SUBJECTS[wrong.subject]
   const count = recommendedCount(wrong.kpId)
@@ -158,6 +174,53 @@ export default function WrongDetailModal({
           <p>{wrong.analysis}</p>
         </div>
       )}
+
+      <div className="detail-reflection">
+        <div className="detail-reflection-head">
+          <h4><NotebookPen size={15} /> 我的反思笔记</h4>
+          {!editingReflection && (
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => setEditingReflection(true)}
+            >
+              {wrong.reflection ? '修改笔记' : '写一句避坑提醒'}
+            </button>
+          )}
+        </div>
+        {editingReflection ? (
+          <div className="detail-reflection-edit">
+            <textarea
+              className="textarea"
+              rows={2}
+              value={reflectionDraft}
+              onChange={(event) => setReflectionDraft(event.target.value)}
+              placeholder="写给下次的自己：这道题卡在哪一步？下次见到类似题先做什么？"
+              aria-label="我的反思笔记"
+              autoFocus
+            />
+            <div className="detail-reflection-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setReflectionDraft(wrong.reflection ?? '')
+                  setEditingReflection(false)
+                }}
+              >
+                取消
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={saveReflection}>
+                <Check size={14} /> 保存笔记
+              </button>
+            </div>
+          </div>
+        ) : wrong.reflection ? (
+          <p className="detail-reflection-text">{wrong.reflection}</p>
+        ) : (
+          <p className="muted-text small">还没有写反思笔记。订正完用一句话记下“下次怎么避免再错”，复习时最管用。</p>
+        )}
+      </div>
 
       <div className="detail-advice">
         <div className="detail-advice-icon"><Lightbulb size={18} /></div>

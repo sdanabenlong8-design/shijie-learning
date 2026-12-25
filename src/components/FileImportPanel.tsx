@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
+  Crop,
   FileText,
   FileUp,
   ImagePlus,
@@ -16,6 +18,7 @@ import {
 import type { Stage, SubjectId, WrongQuestion } from '../types'
 import { REGION, SUBJECTS, SUBJECT_ORDER, stageLabel } from '../data/subjects'
 import { getSubjectKpsInOrder } from '../data/curriculum'
+import { findDuplicateWrong } from '../lib/dedupe'
 import { toChoiceLetter } from '../lib/matcher'
 import {
   detectFileKind,
@@ -27,7 +30,9 @@ import {
   type FileDraft,
   type FileProgress,
 } from '../lib/fileImport'
+import { truncate } from '../lib/utils'
 import { useApp, type NewWrongInput } from '../state/AppContext'
+import ImageCropper from './ImageCropper'
 
 interface FileImportPanelProps {
   stage: Stage
@@ -42,7 +47,7 @@ function withErrors(draft: FileDraft): FileDraft {
 }
 
 export default function FileImportPanel({ stage, onClose, onImported }: FileImportPanelProps) {
-  const { addWrongs, notify } = useApp()
+  const { data, addWrongs, notify } = useApp()
   const [drafts, setDrafts] = useState<FileDraft[]>([])
   const [notes, setNotes] = useState<string[]>([])
   const [errors, setErrors] = useState<string[]>([])
@@ -51,22 +56,24 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
   const [dragOver, setDragOver] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [zoomId, setZoomId] = useState<string | null>(null)
+  const [cropBeforeOcr, setCropBeforeOcr] = useState(false)
+  const [croppingFile, setCroppingFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const busyRef = useRef(false)
-  /** 最近一次导入的图片文件，用于「重新识别」 */
+  /** 最近一次导入的原始图片文件，用于「重新识别」和「裁剪/旋转重识别」 */
   const lastImageRef = useRef<File[]>([])
 
-  const handleFiles = useCallback(
-    async (fileList: FileList | File[]) => {
-      if (busyRef.current) return
-      const files = Array.from(fileList).filter((file) => file.size > 0)
-      if (!files.length) return
+  const runImportFiles = useCallback(
+    async (files: File[], keepAsOriginals = true) => {
+      if (busyRef.current || !files.length) return
       busyRef.current = true
       setBusy(true)
       setErrors([])
       setSubmitted(false)
-      const imageFiles = files.filter((file) => detectFileKind(file) === 'image')
-      if (imageFiles.length) lastImageRef.current = imageFiles
+      if (keepAsOriginals) {
+        const imageFiles = files.filter((file) => detectFileKind(file) === 'image')
+        if (imageFiles.length) lastImageRef.current = imageFiles
+      }
       try {
         for (const file of files) {
           setProgress({ fileName: file.name, stage: '准备读取', progress: null })
@@ -93,6 +100,22 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
       }
     },
     [stage],
+  )
+
+  const handleFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      if (busyRef.current) return
+      const files = Array.from(fileList).filter((file) => file.size > 0)
+      if (!files.length) return
+      // 勾选「上传前先裁剪/旋转」且本次选了单张图片时，先进入裁剪面板
+      if (cropBeforeOcr && files.length === 1 && detectFileKind(files[0]) === 'image') {
+        lastImageRef.current = [files[0]]
+        setCroppingFile(files[0])
+        return
+      }
+      await runImportFiles(files, true)
+    },
+    [cropBeforeOcr, runImportFiles],
   )
 
   useEffect(() => {
@@ -134,8 +157,40 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
     setErrors([])
     setSubmitted(false)
     setZoomId(null)
-    void handleFiles(files)
-  }, [handleFiles])
+    void runImportFiles(files, false)
+  }, [runImportFiles])
+
+  /** 打开裁剪/旋转面板处理最近一张图片，确认后替换旧草稿并重跑 OCR */
+  const openCropLastImage = () => {
+    const file = lastImageRef.current[0]
+    if (!file || busyRef.current) return
+    setCroppingFile(file)
+  }
+
+  const handleCropConfirm = (croppedFile: File) => {
+    setCroppingFile(null)
+    const targetSource = `图片识别 · ${croppedFile.name}`
+    setDrafts((prev) => prev.filter((draft) => draft.source !== targetSource))
+    setNotes([])
+    setErrors([])
+    setSubmitted(false)
+    setZoomId(null)
+    void runImportFiles([croppedFile], false)
+  }
+
+  const draftDuplicates = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof findDuplicateWrong>>()
+    for (const draft of drafts) {
+      const match = findDuplicateWrong(draft.stem, data.wrongs)
+      if (match) map.set(draft.id, match)
+    }
+    return map
+  }, [drafts, data.wrongs])
+
+  const skipDuplicateDrafts = () => {
+    if (!draftDuplicates.size) return
+    setDrafts((prev) => prev.filter((draft) => !draftDuplicates.has(draft.id)))
+  }
 
   const changeSubject = (draft: FileDraft, next: SubjectId) => {
     updateDraft(draft.id, { subject: next, kpId: suggestDraftKp(draft, next, stage) })
@@ -232,11 +287,25 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
             </button>
           )}
           {drafts.some((draft) => lastImageRef.current.some((file) => draft.source === `图片识别 · ${file.name}`)) && (
-            <button type="button" className="btn btn-ghost" onClick={retryImage} disabled={busy}>
-              <RefreshCw size={15} /> 重新识别图片
-            </button>
+            <>
+              <button type="button" className="btn btn-ghost" onClick={openCropLastImage} disabled={busy}>
+                <Crop size={15} /> 裁剪 / 旋转重识别
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={retryImage} disabled={busy}>
+                <RefreshCw size={15} /> 重新识别图片
+              </button>
+            </>
           )}
         </div>
+        <label className="file-crop-toggle">
+          <input
+            type="checkbox"
+            checked={cropBeforeOcr}
+            onChange={(event) => setCropBeforeOcr(event.target.checked)}
+            disabled={busy}
+          />
+          <span>传单张图片前先手动裁剪 / 旋转</span>
+        </label>
         {!drafts.length && (
           <div className="file-drop-kinds">
             <span><ImagePlus size={13} /> 图片 · 离线识别文字</span>
@@ -245,6 +314,14 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
           </div>
         )}
       </div>
+
+      {croppingFile && (
+        <ImageCropper
+          file={croppingFile}
+          onCancel={() => setCroppingFile(null)}
+          onConfirm={handleCropConfirm}
+        />
+      )}
 
       {busy && progress && (
         <div className="file-progress" role="status" aria-live="polite">
@@ -295,12 +372,18 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
       {drafts.length > 0 && (
         <>
           <div className="file-summary">
-            <div>
+            <div className="file-summary-main">
               <strong>识别结果</strong>
               <span className="file-summary-count">
                 共 {drafts.length} 道 · 可导入 <b>{validDrafts.length}</b> 道
                 {invalidCount > 0 ? ` · 还有 ${invalidCount} 道待补充` : ''}
+                {draftDuplicates.size > 0 ? ` · 疑似重复 ${draftDuplicates.size} 道` : ''}
               </span>
+              {draftDuplicates.size > 0 && (
+                <button type="button" className="btn btn-ghost btn-sm dup-skip-btn" onClick={skipDuplicateDrafts}>
+                  一键跳过重复
+                </button>
+              )}
             </div>
             <span className="file-summary-hint">
               <Sparkles size={13} /> 已按当前学段（{stageLabel(stage)}{stage === 'senior' ? ` · ${REGION.label}` : ''}）自动匹配学科和考点
@@ -324,8 +407,9 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
               )
               const rows = Math.min(6, Math.max(2, Math.ceil((draft.stem.length + 8) / 40)))
               const zoomed = zoomId === draft.id
+              const dup = draftDuplicates.get(draft.id)
               return (
-                <article className={`file-draft ${draft.errors.length ? 'has-error' : ''}`} key={draft.id}>
+                <article className={`file-draft ${draft.errors.length ? 'has-error' : ''} ${dup ? 'is-dup' : ''}`} key={draft.id}>
                   <div className="file-draft-top">
                     <span className="batch-index">{index + 1}</span>
                     <select
@@ -391,6 +475,12 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
                         onChange={(event) => updateDraft(draft.id, { stem: event.target.value })}
                         placeholder="题目文字会显示在这里"
                       />
+                      {dup && (
+                        <div className="dup-chip">
+                          <AlertTriangle size={13} />
+                          <span>疑似重复（{Math.round(dup.similarity * 100)}%）· 已有「{truncate(dup.wrong.stem, 32)}」</span>
+                        </div>
+                      )}
                       {zoomed && draft.imageDataUrl && (
                         <div className="file-draft-zoom">
                           <img src={draft.imageDataUrl} alt="原题图片" />

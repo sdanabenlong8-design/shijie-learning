@@ -64,12 +64,17 @@ export function buildWorksheetHtml(wrongs: WrongQuestion[], options: WorksheetOp
     })
     .join('\n')
 
+  const hasAnyReflection = wrongs.some((w) => w.reflection?.trim())
+
   const answersHtml = wrongs
     .map((wrong, index) => {
       const analysis = wrong.analysis
         ? `<div class="a-analysis">解析：${escapeHtmlWithBreaks(wrong.analysis)}</div>`
         : ''
-      return `<div class="answer-item"><strong>${index + 1}.</strong> ${escapeHtml(wrong.correctAnswer)}${analysis}</div>`
+      const reflection = wrong.reflection
+        ? `<div class="a-reflection">反思笔记：${escapeHtmlWithBreaks(wrong.reflection)}</div>`
+        : ''
+      return `<div class="answer-item"><strong>${index + 1}.</strong> ${escapeHtml(wrong.correctAnswer)}${analysis}${reflection}</div>`
     })
     .join('\n')
 
@@ -145,6 +150,8 @@ export function buildWorksheetHtml(wrongs: WrongQuestion[], options: WorksheetOp
   .answers h2 { margin: 0 0 12px; font-size: 17px; }
   .answer-item { padding: 8px 0; border-bottom: 1px dashed #e5e0d5; break-inside: avoid; }
   .a-analysis { margin-top: 4px; color: #5b6b63; font-size: 12.5px; }
+  .a-reflection { margin-top: 4px; padding: 4px 8px; border-left: 3px solid #234d3b; background: #f3f7f4; color: #234d3b; font-size: 12.5px; }
+  .hide-reflections .a-reflection { display: none; }
   .sheet-foot { margin-top: 24px; color: #8a948f; font-size: 11px; text-align: center; }
   @media (max-width: 640px) {
     .sheet { margin: 0; padding: 20px 16px; }
@@ -162,6 +169,7 @@ export function buildWorksheetHtml(wrongs: WrongQuestion[], options: WorksheetOp
   <div class="toolbar no-print">
     <button type="button" class="print-btn" onclick="window.print()">打印 / 另存为 PDF</button>
     <label class="toggle"><input type="checkbox" id="toggle-answers" /> 显示参考答案</label>
+    ${hasAnyReflection ? '<label class="toggle"><input type="checkbox" id="toggle-reflections" checked /> 答案附反思笔记</label>' : ''}
     <span class="toolbar-hint">勾选后答案会另起一页；打印前可先关闭“显示参考答案”。</span>
   </div>
   <main class="sheet">
@@ -184,6 +192,12 @@ export function buildWorksheetHtml(wrongs: WrongQuestion[], options: WorksheetOp
       toggle.addEventListener('change', function () {
         answers.style.display = toggle.checked ? 'block' : 'none';
       });
+      var refl = document.getElementById('toggle-reflections');
+      if (refl) {
+        refl.addEventListener('change', function () {
+          answers.classList.toggle('hide-reflections', !refl.checked);
+        });
+      }
     })();
   </script>
 </body>

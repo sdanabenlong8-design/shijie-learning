@@ -6,6 +6,8 @@ import { cleanText, groupQuestionBlocks } from '../src/lib/textLayout'
 import { computeKpStat, computeSubjectStat, getLevelInfo, getXp, getBadges, getUpcomingReviews } from '../src/lib/analytics'
 import { buildReviewConfig, buildSingleKpConfig, restartConfig, buildRetryConfig } from '../src/lib/practice'
 import { computeWeeklyReport } from '../src/lib/weekly'
+import { findDuplicateWrong, stemSimilarity } from '../src/lib/dedupe'
+import { buildWorksheetHtml } from '../src/lib/worksheet'
 import { createSeedState, createEmptyState } from '../src/lib/seed'
 import { SUBJECT_ORDER, ERROR_REASONS, modulesOfStage } from '../src/data/subjects'
 import type { Stage } from '../src/types'
@@ -244,6 +246,29 @@ if (stageOfKp(seniorFallback) !== 'senior') fail(`senior math fallback left seni
 const plainBlocks = groupQuestionBlocks([{ text: '没有题号的一段文字，只有一道题。' }])
 if (plainBlocks.length !== 1) fail(`unnumbered text should be one block, got ${plainBlocks.length}`)
 ok('file-import text pipeline checked (cleanup / splitting / merged options / subject detection)')
+
+// 5d. Dedupe & reflection worksheet
+const sampleWrong = seed.wrongs[0]
+const exactDup = findDuplicateWrong(`1. ${sampleWrong.stem}`, seed.wrongs)
+if (!exactDup || exactDup.wrong.id !== sampleWrong.id || exactDup.similarity < 0.95) {
+  fail(`findDuplicateWrong failed on exact stem with number prefix: ${exactDup?.similarity}`)
+}
+const selfExcluded = findDuplicateWrong(sampleWrong.stem, seed.wrongs, sampleWrong.id)
+if (selfExcluded && selfExcluded.wrong.id === sampleWrong.id) fail('findDuplicateWrong failed to exclude self id')
+const ocrNoisySim = stemSimilarity(
+  '一根绳子长 120 米，第一次用去全长的 1/3，还剩多少米？',
+  '1. 一根绳子长120米，第一次用去全长的1/3，还剩多少米',
+)
+if (ocrNoisySim < 0.9) fail(`stemSimilarity too low for punctuation/space diff: ${ocrNoisySim}`)
+const unrelatedDup = findDuplicateWrong('求函数 f(x) = ln x + x² 在 x=1 处的切线方程。', seed.wrongs)
+if (unrelatedDup) fail(`findDuplicateWrong false positive: ${unrelatedDup.similarity}`)
+const wsWithRefl = buildWorksheetHtml([{ ...sampleWrong, reflection: '下次一定先圈出单位' }], { stage: 'primary', subject: 'all' })
+if (!wsWithRefl.includes('toggle-reflections') || !wsWithRefl.includes('下次一定先圈出单位')) {
+  fail('worksheet missing reflection toggle/text')
+}
+const wsNoRefl = buildWorksheetHtml([{ ...sampleWrong, reflection: undefined }], { stage: 'primary', subject: 'all' })
+if (wsNoRefl.includes('id="toggle-reflections"')) fail('worksheet showed reflection toggle when no reflection exists')
+ok('dedupe & reflection worksheet checked')
 
 ok('analytics / seed / practice configs checked')
 

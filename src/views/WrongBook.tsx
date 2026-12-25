@@ -1,25 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
+  ArrowUpDown,
   BookOpen,
   CalendarClock,
+  Check,
+  CheckCircle2,
+  CheckSquare,
   ChevronDown,
   Filter,
   Inbox,
+  NotebookPen,
   Plus,
   Printer,
+  RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react'
-import type { PracticeConfig, SubjectId, WrongStatus } from '../types'
+import type { Difficulty, ErrorReason, PracticeConfig, SubjectId, WrongQuestion, WrongStatus } from '../types'
+import { ERROR_REASONS } from '../types'
 import { SUBJECTS, SUBJECT_ORDER } from '../data/subjects'
 import { getKp, getKpLabel, getSubjectKpsInOrder } from '../data/curriculum'
 import { getDueWrongs, isDue } from '../lib/analytics'
 import { configForWrong, buildReviewConfig, buildRetryConfig } from '../lib/practice'
 import { openWorksheet } from '../lib/worksheet'
-import { formatDate, relativeDate, truncate } from '../lib/utils'
+import { dayOffset, formatDate, truncate } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import { EmptyState, ReasonChip, Stars, StatusBadge, SubjectBadge } from '../components/ui'
 
@@ -31,6 +39,9 @@ interface WrongBookProps {
 
 type SubjectFilter = 'all' | SubjectId
 type StatusFilter = 'all' | WrongStatus
+type ReasonFilter = 'all' | 'none' | ErrorReason
+type DifficultyFilter = 'all' | `${Difficulty}`
+type SortKey = 'newest' | 'review-urgent' | 'difficulty-desc'
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: '全部' },
@@ -39,22 +50,41 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'mastered', label: '已掌握' },
 ]
 
+function reviewUrgencyRank(wrong: WrongQuestion): number {
+  if (wrong.status === 'mastered') return 3
+  if (isDue(wrong)) return 0
+  return wrong.status === 'pending' ? 1 : 2
+}
+
 export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice }: WrongBookProps) {
-  const { data, stage, notify } = useApp()
+  const { data, stage, notify, updateWrongsBatch, deleteWrongsBatch } = useApp()
   const { wrongs } = data
   const [subject, setSubject] = useState<SubjectFilter>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [kpFilter, setKpFilter] = useState('all')
+  const [reasonFilter, setReasonFilter] = useState<ReasonFilter>('all')
+  const [diffFilter, setDiffFilter] = useState<DifficultyFilter>('all')
+  const [sortBy, setSortBy] = useState<SortKey>('newest')
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(8)
+  const [bulkMode, setBulkMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
 
   useEffect(() => {
     setVisibleCount(8)
-  }, [subject, status, kpFilter, search])
+  }, [subject, status, kpFilter, reasonFilter, diffFilter, sortBy, search])
 
   useEffect(() => {
     setKpFilter('all')
   }, [subject, stage])
+
+  useEffect(() => {
+    // 切换学段时退出批量模式并清空选择
+    setBulkMode(false)
+    setSelectedIds(new Set())
+    setConfirmBulkDelete(false)
+  }, [stage])
 
   const dueWrongs = useMemo(() => getDueWrongs(data), [data])
 
@@ -79,23 +109,130 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    return wrongs
+    const list = wrongs
       .filter((w) => (subject === 'all' ? true : w.subject === subject))
       .filter((w) => (status === 'all' ? true : w.status === status))
       .filter((w) => (kpFilter === 'all' ? true : w.kpId === kpFilter))
       .filter((w) => {
+        if (reasonFilter === 'all') return true
+        if (reasonFilter === 'none') return w.errorReasons.length === 0
+        return w.errorReasons.includes(reasonFilter)
+      })
+      .filter((w) => (diffFilter === 'all' ? true : String(w.difficulty) === diffFilter))
+      .filter((w) => {
         if (!keyword) return true
-        const haystack = `${w.stem} ${w.analysis ?? ''} ${w.source ?? ''} ${getKpLabel(w.kpId)} ${w.studentAnswer} ${w.correctAnswer}`.toLowerCase()
+        const haystack = `${w.stem} ${w.analysis ?? ''} ${w.reflection ?? ''} ${w.source ?? ''} ${getKpLabel(w.kpId)} ${w.studentAnswer} ${w.correctAnswer}`.toLowerCase()
         return haystack.includes(keyword)
       })
-      .sort((a, b) => b.createdAt - a.createdAt)
-  }, [wrongs, subject, status, kpFilter, search])
 
-  const hasActiveFilters = subject !== 'all' || status !== 'all' || kpFilter !== 'all' || search.trim() !== ''
+    if (sortBy === 'review-urgent') {
+      return [...list].sort((a, b) => {
+        const rankDiff = reviewUrgencyRank(a) - reviewUrgencyRank(b)
+        if (rankDiff !== 0) return rankDiff
+        const aDue = a.nextReviewAt ?? a.lastReviewedAt ?? a.createdAt
+        const bDue = b.nextReviewAt ?? b.lastReviewedAt ?? b.createdAt
+        if (aDue !== bDue) return aDue - bDue
+        return b.createdAt - a.createdAt
+      })
+    }
+    if (sortBy === 'difficulty-desc') {
+      return [...list].sort((a, b) => b.difficulty - a.difficulty || b.createdAt - a.createdAt)
+    }
+    return [...list].sort((a, b) => b.createdAt - a.createdAt)
+  }, [wrongs, subject, status, kpFilter, reasonFilter, diffFilter, sortBy, search])
+
+  const selectedWrongs = useMemo(
+    () => filtered.filter((w) => selectedIds.has(w.id)),
+    [filtered, selectedIds],
+  )
+  const allFilteredSelected = filtered.length > 0 && selectedWrongs.length === filtered.length
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setConfirmBulkDelete(false)
+  }
+
+  const toggleSelectAll = () => {
+    setConfirmBulkDelete(false)
+    if (allFilteredSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(filtered.map((w) => w.id)))
+    }
+  }
+
+  const exitBulkMode = () => {
+    setBulkMode(false)
+    setSelectedIds(new Set())
+    setConfirmBulkDelete(false)
+  }
+
+  const bulkMarkMastered = () => {
+    const ids = selectedWrongs.map((w) => w.id)
+    if (!ids.length) return
+    updateWrongsBatch(ids, {
+      status: 'mastered',
+      lastReviewedAt: Date.now(),
+      nextReviewAt: dayOffset(7, 9),
+    })
+    notify(`已将 ${ids.length} 道错题标记为“已掌握”，7 天后安排回顾。`, 'success')
+    exitBulkMode()
+  }
+
+  const bulkRequeueReview = () => {
+    const ids = selectedWrongs.map((w) => w.id)
+    if (!ids.length) return
+    updateWrongsBatch(ids, {
+      status: 'reviewing',
+      lastReviewedAt: Date.now(),
+      nextReviewAt: dayOffset(1, 9),
+    })
+    notify(`已将 ${ids.length} 道错题重新加入复习计划（明天到期）。`, 'info')
+    exitBulkMode()
+  }
+
+  const bulkRetry = () => {
+    if (!selectedWrongs.length) return
+    const config = buildRetryConfig(data, selectedWrongs)
+    if (config) onStartPractice(config)
+    else notify('选中的错题暂时无法生成重练。', 'info')
+  }
+
+  const bulkWorksheet = () => {
+    if (!selectedWrongs.length) return
+    const opened = openWorksheet(selectedWrongs, { stage, subject })
+    if (opened) notify(`已按选中的 ${selectedWrongs.length} 道错题生成练习卷。`, 'success')
+    else notify('浏览器拦截了新窗口，已改为下载练习卷文件。', 'info')
+  }
+
+  const bulkDelete = () => {
+    const ids = selectedWrongs.map((w) => w.id)
+    if (!ids.length) return
+    deleteWrongsBatch(ids)
+    notify(`已删除 ${ids.length} 道错题。`, 'info')
+    exitBulkMode()
+  }
+
+  const hasActiveFilters =
+    subject !== 'all' ||
+    status !== 'all' ||
+    kpFilter !== 'all' ||
+    reasonFilter !== 'all' ||
+    diffFilter !== 'all' ||
+    sortBy !== 'newest' ||
+    search.trim() !== ''
   const clearFilters = () => {
     setSubject('all')
     setStatus('all')
     setKpFilter('all')
+    setReasonFilter('all')
+    setDiffFilter('all')
+    setSortBy('newest')
     setSearch('')
   }
 
@@ -231,12 +368,56 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                     </select>
                   </div>
                 )}
+                <select
+                  className="select select-sm"
+                  value={reasonFilter}
+                  onChange={(event) => setReasonFilter(event.target.value as ReasonFilter)}
+                  aria-label="按错因筛选"
+                >
+                  <option value="all">全部错因</option>
+                  {ERROR_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>{reason}</option>
+                  ))}
+                  <option value="none">未标注错因</option>
+                </select>
+                <select
+                  className="select select-sm"
+                  value={diffFilter}
+                  onChange={(event) => setDiffFilter(event.target.value as DifficultyFilter)}
+                  aria-label="按难度筛选"
+                >
+                  <option value="all">全部难度</option>
+                  <option value="1">★ 基础</option>
+                  <option value="2">★★ 进阶</option>
+                  <option value="3">★★★ 挑战</option>
+                </select>
+                <div className="select-with-icon">
+                  <ArrowUpDown size={14} />
+                  <select
+                    className="select select-sm"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value as SortKey)}
+                    aria-label="排序方式"
+                  >
+                    <option value="newest">最新录入</option>
+                    <option value="review-urgent">优先复习</option>
+                    <option value="difficulty-desc">难度从高到低</option>
+                  </select>
+                </div>
                 {hasActiveFilters && (
                   <button type="button" className="text-link muted" onClick={clearFilters}>
                     <X size={14} /> 清除筛选
                   </button>
                 )}
                 <span className="filter-count">共 {filtered.length} 道</span>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${bulkMode ? 'btn-secondary is-bulk-active' : 'btn-ghost'}`}
+                  onClick={() => (bulkMode ? exitBulkMode() : setBulkMode(true))}
+                  disabled={!filtered.length && !bulkMode}
+                >
+                  <CheckSquare size={15} /> {bulkMode ? '退出批量' : '批量管理'}
+                </button>
                 <button type="button" className="btn btn-primary btn-sm" onClick={startRetry} disabled={!filtered.length}>
                   <RotateCcw size={15} /> 重练错题
                 </button>
@@ -246,6 +427,50 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
               </div>
             </div>
           </section>
+
+          {bulkMode && (
+            <section className="bulk-bar card" role="region" aria-label="批量操作">
+              <div className="bulk-bar-left">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={toggleSelectAll} disabled={!filtered.length}>
+                  <CheckSquare size={15} /> {allFilteredSelected ? '取消全选' : `全选当前（${filtered.length}）`}
+                </button>
+                <span className="bulk-count">已选 <b>{selectedWrongs.length}</b> 道</span>
+              </div>
+              <div className="bulk-bar-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={bulkMarkMastered} disabled={!selectedWrongs.length}>
+                  <CheckCircle2 size={15} /> 标记已掌握
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={bulkRequeueReview} disabled={!selectedWrongs.length}>
+                  <RefreshCw size={15} /> 加入复习
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={bulkRetry} disabled={!selectedWrongs.length}>
+                  <RotateCcw size={15} /> 重练选中
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={bulkWorksheet} disabled={!selectedWrongs.length}>
+                  <Printer size={15} /> 导出选中
+                </button>
+                {confirmBulkDelete ? (
+                  <span className="bulk-delete-confirm">
+                    <button type="button" className="btn btn-danger btn-sm" onClick={bulkDelete}>
+                      确认删 {selectedWrongs.length} 道
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmBulkDelete(false)}>
+                      取消
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm danger-text"
+                    onClick={() => setConfirmBulkDelete(true)}
+                    disabled={!selectedWrongs.length}
+                  >
+                    <Trash2 size={15} /> 删除
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
           {filtered.length === 0 ? (
             <div className="card">
@@ -265,23 +490,34 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                   const kp = getKp(wrong.kpId)
                   const subjectMeta = SUBJECTS[wrong.subject]
                   const due = isDue(wrong)
+                  const isSelected = bulkMode && selectedIds.has(wrong.id)
+                  const handleCardClick = () => {
+                    if (bulkMode) toggleSelect(wrong.id)
+                    else onOpenDetail(wrong.id)
+                  }
                   return (
                     <article
                       key={wrong.id}
-                      className="wrong-card card"
+                      className={`wrong-card card ${isSelected ? 'is-selected' : ''} ${bulkMode ? 'is-bulk' : ''}`}
                       style={{ ['--subject-color' as string]: subjectMeta.color, ['--subject-soft' as string]: subjectMeta.soft }}
-                      onClick={() => onOpenDetail(wrong.id)}
+                      onClick={handleCardClick}
                       role="button"
                       tabIndex={0}
+                      aria-pressed={bulkMode ? isSelected : undefined}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
-                          onOpenDetail(wrong.id)
+                          handleCardClick()
                         }
                       }}
                     >
                       <div className="wrong-card-top">
                         <div className="wrong-card-tags">
+                          {bulkMode && (
+                            <span className={`bulk-checkbox ${isSelected ? 'is-checked' : ''}`} aria-hidden="true">
+                              {isSelected && <Check size={13} />}
+                            </span>
+                          )}
                           <SubjectBadge subject={wrong.subject} size="sm" />
                           <span className="meta-kp">{kp.module} · {kp.name}</span>
                           <StatusBadge status={wrong.status} />
@@ -292,6 +528,11 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                       <div className="wrong-card-body">
                         {wrong.passage && <span className="passage-tag"><BookOpen size={13} /> 含阅读材料</span>}
                         <p className="wrong-stem">{truncate(wrong.stem, 118)}</p>
+                        {wrong.reflection && (
+                          <p className="wrong-reflection">
+                            <NotebookPen size={13} /> {truncate(wrong.reflection, 72)}
+                          </p>
+                        )}
                       </div>
                       <div className="wrong-card-foot">
                         <div className="wrong-card-meta">

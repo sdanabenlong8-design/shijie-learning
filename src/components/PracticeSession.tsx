@@ -10,6 +10,9 @@ import {
   Flag,
   Lightbulb,
   LogOut,
+  Pause,
+  PenTool,
+  Play,
   RotateCcw,
   Route,
   Sparkles,
@@ -26,7 +29,15 @@ import { generateQuestions } from '../lib/generator'
 import { configSubtitle, modeLabel, nextStepSuggestion } from '../lib/practice'
 import { dayOffset, extractChoiceLetter, formatDuration, uid } from '../lib/utils'
 import { useApp } from '../state/AppContext'
+import Scratchpad from './Scratchpad'
 import { Modal, ProgressRing, Stars, SubjectBadge, ToneBadge } from './ui'
+
+function formatClock(totalSec: number): string {
+  const sec = Math.max(0, Math.floor(totalSec))
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
 
 /** 练习类型标签：错题重练单独显示，其余沿用 modeLabel */
 function practiceLabel(config: PracticeConfig): string {
@@ -371,10 +382,46 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
   const [lastResult, setLastResult] = useState<PracticeResultItem | null>(null)
   const [firstWrongGiven, setFirstWrongGiven] = useState<string | null>(null)
   const [showExit, setShowExit] = useState(false)
+  const [showScratchpad, setShowScratchpad] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [elapsedSec, setElapsedSec] = useState(0)
   const startedAtRef = useRef(Date.now())
   const questionStartRef = useRef(Date.now())
+  const pausedAtRef = useRef<number | null>(null)
+  const totalPausedMsRef = useRef(0)
+  const questionPausedMsRef = useRef(0)
   const finishedRef = useRef(false)
   const startScoresRef = useRef<Record<string, number> | null>(null)
+
+  const getActiveMs = (startMs: number, pausedMs: number, now = Date.now()) => {
+    const ongoingPause = pausedAtRef.current != null ? now - pausedAtRef.current : 0
+    return Math.max(0, now - startMs - pausedMs - ongoingPause)
+  }
+
+  const togglePause = () => {
+    if (phase === 'done') return
+    const now = Date.now()
+    if (paused) {
+      if (pausedAtRef.current != null) {
+        const delta = now - pausedAtRef.current
+        totalPausedMsRef.current += delta
+        questionPausedMsRef.current += delta
+        pausedAtRef.current = null
+      }
+      setPaused(false)
+    } else {
+      pausedAtRef.current = now
+      setPaused(true)
+    }
+  }
+
+  useEffect(() => {
+    if (phase === 'done' || paused) return
+    const sync = () => setElapsedSec(Math.floor(getActiveMs(startedAtRef.current, totalPausedMsRef.current) / 1000))
+    sync()
+    const timer = window.setInterval(sync, 1000)
+    return () => window.clearInterval(timer)
+  }, [phase, paused])
 
   if (!startScoresRef.current) {
     const map: Record<string, number> = {}
@@ -390,7 +437,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
     if (finishedRef.current) return
     finishedRef.current = true
     const now = Date.now()
-    const durationSec = Math.max(1, Math.round((now - startedAtRef.current) / 1000))
+    const durationSec = Math.max(1, Math.round(getActiveMs(startedAtRef.current, totalPausedMsRef.current, now) / 1000))
     const session: SessionSummary = {
       id: uid('session'),
       subject: config.subject,
@@ -431,7 +478,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
       firstTry,
       hintUsed: hintLevel > 0,
       skipped: false,
-      durationSec: Math.max(1, Math.round((now - questionStartRef.current) / 1000)),
+      durationSec: Math.max(1, Math.round(getActiveMs(questionStartRef.current, questionPausedMsRef.current, now) / 1000)),
       mode: config.mode,
       timestamp: now,
     })
@@ -488,7 +535,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
         firstTry: true,
         hintUsed: hintLevel > 0,
         skipped: true,
-        durationSec: Math.max(1, Math.round((now - questionStartRef.current) / 1000)),
+        durationSec: Math.max(1, Math.round(getActiveMs(questionStartRef.current, questionPausedMsRef.current, now) / 1000)),
         mode: config.mode,
         timestamp: now,
       })
@@ -520,6 +567,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
     setFirstWrongGiven(null)
     setLastResult(null)
     questionStartRef.current = Date.now()
+    questionPausedMsRef.current = 0
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -540,7 +588,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
   // 键盘快捷作答（仅电脑端）：选择题 A–D / 1–4 选选项，Enter 提交 / 进入下一题，H 看提示
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (showExit || phase === 'done' || !q) return
+      if (showExit || paused || phase === 'done' || !q) return
       const target = event.target as HTMLElement | null
       const isTextField = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       const isButton = !!target && target.tagName === 'BUTTON'
@@ -633,10 +681,34 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
             <span style={{ width: `${progress}%` }} />
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm practice-exit" onClick={requestExit}>
-          {phase === 'done' ? <ArrowLeft size={16} /> : <LogOut size={16} />}
-          {phase === 'done' ? '返回' : '退出'}
-        </button>
+        <div className="practice-top-actions">
+          {phase !== 'done' && (
+            <>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm practice-tool-btn ${showScratchpad ? 'is-active' : ''}`}
+                onClick={() => setShowScratchpad((prev) => !prev)}
+                aria-pressed={showScratchpad}
+              >
+                <PenTool size={15} /> 草稿纸
+              </button>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm practice-timer-btn ${paused ? 'is-paused' : ''}`}
+                onClick={togglePause}
+                aria-pressed={paused}
+                title={paused ? '继续练习并恢复计时' : '暂停练习并暂停计时'}
+              >
+                {paused ? <Play size={14} /> : <Pause size={14} />}
+                <span>{formatClock(elapsedSec)}</span>
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm practice-exit" onClick={requestExit}>
+            {phase === 'done' ? <ArrowLeft size={16} /> : <LogOut size={16} />}
+            {phase === 'done' ? '返回' : '退出'}
+          </button>
+        </div>
       </header>
 
       {phase === 'done' && summary ? (
@@ -660,6 +732,17 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
           </div>
 
           <section className="practice-card card">
+            {paused ? (
+              <div className="practice-paused" role="status">
+                <div className="practice-paused-icon"><Pause size={26} /></div>
+                <h2>练习已暂停</h2>
+                <p>计时已停止（当前有效用时 {formatClock(elapsedSec)}），休息一下或喝口水再回来，进度和已填答案都会保留。</p>
+                <button type="button" className="btn btn-primary btn-lg" onClick={togglePause}>
+                  <Play size={17} /> 继续练习
+                </button>
+              </div>
+            ) : (
+            <>
             <div className="practice-meta">
               <SubjectBadge subject={q.subject} />
               <span className="meta-kp">{getKpLabel(q.kpId)}</span>
@@ -796,6 +879,10 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
               </>
             )}
 
+            {showScratchpad && (
+              <Scratchpad questionKey={`${index}-${q.id}`} onClose={() => setShowScratchpad(false)} />
+            )}
+
             {!showAnswerArea && (
               <div className={`feedback-panel ${isCorrectPhase ? 'is-correct' : 'is-reviewed'}`}>
                 <div className="feedback-head">
@@ -878,6 +965,8 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                   </span>
                 </div>
               </div>
+            )}
+            </>
             )}
           </section>
         </main>
