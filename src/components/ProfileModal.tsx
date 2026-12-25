@@ -139,7 +139,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       size="md"
       title="孩子档案与数据"
-      subtitle="档案只用于页面上的称呼、学段和年级展示，所有数据都保存在本机浏览器。"
+      subtitle="档案只用于页面上的称呼和年级展示，所有数据都保存在本机浏览器。"
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>关闭</button>

@@ -30,6 +30,7 @@ import { configSubtitle, modeLabel, nextStepSuggestion } from '../lib/practice'
 import { dayOffset, extractChoiceLetter, formatDuration, uid } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import Scratchpad from './Scratchpad'
+import SymbolBar, { insertSymbolAtCursor } from './SymbolBar'
 import { Modal, ProgressRing, Stars, SubjectBadge, ToneBadge } from './ui'
 
 function formatClock(totalSec: number): string {
@@ -386,6 +387,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
   const [paused, setPaused] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
   const startedAtRef = useRef(Date.now())
+  const answerInputRef = useRef<HTMLInputElement | null>(null)
   const questionStartRef = useRef(Date.now())
   const pausedAtRef = useRef<number | null>(null)
   const totalPausedMsRef = useRef(0)
@@ -808,25 +810,34 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                 )}
 
                 {q.type === 'fill' && (
-                  <div className="answer-row">
-                    <input
-                      className="answer-input"
-                      value={input}
-                      onChange={(event) => setInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                          event.preventDefault()
-                          submit()
-                        }
-                      }}
-                      placeholder={q.inputHint || '在这里写下你的答案'}
-                      aria-label="你的答案"
-                      autoFocus
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    {q.unit && <span className="unit-box">{q.unit}</span>}
-                  </div>
+                  <>
+                    <div className="answer-row">
+                      <input
+                        ref={answerInputRef}
+                        className="answer-input"
+                        value={input}
+                        onChange={(event) => setInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                            event.preventDefault()
+                            submit()
+                          }
+                        }}
+                        placeholder={q.inputHint || '在这里写下你的答案'}
+                        aria-label="你的答案"
+                        autoFocus
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      {q.unit && <span className="unit-box">{q.unit}</span>}
+                    </div>
+                    {(q.subject === 'math' || q.subject === 'physics') && (
+                      <SymbolBar
+                        subject={q.subject}
+                        onInsert={(sym) => insertSymbolAtCursor(answerInputRef.current, input, sym, setInput)}
+                      />
+                    )}
+                  </>
                 )}
 
                 <div className="hint-area">

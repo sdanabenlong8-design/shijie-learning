@@ -8,6 +8,7 @@ import { buildReviewConfig, buildSingleKpConfig, restartConfig, buildRetryConfig
 import { computeWeeklyReport } from '../src/lib/weekly'
 import { findDuplicateWrong, stemSimilarity } from '../src/lib/dedupe'
 import { buildWorksheetHtml } from '../src/lib/worksheet'
+import { buildWrongsCsv } from '../src/lib/csv'
 import { createSeedState, createEmptyState } from '../src/lib/seed'
 import { SUBJECT_ORDER, ERROR_REASONS, modulesOfStage } from '../src/data/subjects'
 
@@ -268,7 +269,13 @@ if (!wsWithRefl.includes('toggle-reflections') || !wsWithRefl.includes('下次�
 }
 const wsNoRefl = buildWorksheetHtml([{ ...sampleWrong, reflection: undefined }], { stage: 'senior', subject: 'all' })
 if (wsNoRefl.includes('id="toggle-reflections"')) fail('worksheet showed reflection toggle when no reflection exists')
-ok('dedupe & reflection worksheet checked')
+
+const csv = buildWrongsCsv(seed.wrongs)
+if (!csv.startsWith('\uFEFF')) fail('csv missing UTF-8 BOM')
+if (!csv.includes('自定义标签') || !csv.includes('反思笔记')) fail('csv headers missing tags or reflection')
+if (!csv.includes('高频易错') || !csv.includes('期中')) fail('csv missing seed custom tags')
+if (!csv.includes('刹车题第一步永远先算')) fail('csv missing reflection note')
+ok('dedupe, reflection worksheet & CSV export checked')
 
 console.log(failures ? `\n${failures} FAILURES` : '\nALL LOGIC CHECKS PASSED')
 process.exit(failures ? 1 : 0)

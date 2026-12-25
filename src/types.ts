@@ -110,6 +110,8 @@ export interface WrongQuestion {
   analysis?: string
   /** 孩子自己的反思笔记（如“下次先画线段图再列式”） */
   reflection?: string
+  /** 自定义标签（如“期中”“一模”“压轴题”） */
+  tags?: string[]
   errorReasons: ErrorReason[]
   difficulty: Difficulty
   status: WrongStatus

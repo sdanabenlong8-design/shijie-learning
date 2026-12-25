@@ -23,7 +23,7 @@ export type NewWrongInput = Pick<
   WrongQuestion,
   'subject' | 'kpId' | 'stem' | 'studentAnswer' | 'correctAnswer' | 'errorReasons' | 'difficulty' | 'type'
 > &
-  Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'reflection' | 'source' | 'imageDataUrl'>>
+  Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'reflection' | 'tags' | 'source' | 'imageDataUrl'>>
 
 interface AppContextValue {
   /** 当前高中四科学习数据 */

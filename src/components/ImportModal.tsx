@@ -20,10 +20,11 @@ import { ERROR_REASONS } from '../types'
 import { REGION, SENIOR_TEXTBOOKS, SUBJECTS, SUBJECT_ORDER, stageLabel } from '../data/subjects'
 import { getKp, getKpLabel, getSubjectKpsInOrder } from '../data/curriculum'
 import { findDuplicateWrong } from '../lib/dedupe'
-import { BATCH_EXAMPLE, parseBatchText, suggestKp, toChoiceLetter, type ParsedWrongDraft } from '../lib/matcher'
+import { BATCH_EXAMPLE, detectSubject, parseBatchText, suggestKp, toChoiceLetter, type ParsedWrongDraft } from '../lib/matcher'
 import { compressImage, formatDate, formatFileSize, truncate } from '../lib/utils'
 import { useApp, type NewWrongInput } from '../state/AppContext'
 import FileImportPanel from './FileImportPanel'
+import SymbolBar, { insertSymbolAtCursor } from './SymbolBar'
 import { Modal, ReasonChip, SubjectBadge } from './ui'
 
 interface ImportModalProps {
@@ -64,6 +65,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const startSubject: SubjectId = editing?.subject ?? initial?.subject ?? 'math'
   const startStem = editing?.stem ?? initial?.stem ?? ''
   const [subject, setSubject] = useState<SubjectId>(startSubject)
+  const [subjectTouched, setSubjectTouched] = useState<boolean>(Boolean(editing?.subject || initial?.subject))
+  const [autoSubjectHint, setAutoSubjectHint] = useState<boolean>(false)
   const [kpId, setKpId] = useState<string>(editing?.kpId ?? initial?.kpId ?? suggestKp(startSubject, startStem, stage))
   const [kpTouched, setKpTouched] = useState<boolean>(Boolean(editing?.kpId || initial?.kpId))
   const [type, setType] = useState<QuestionType>(editing?.type ?? 'fill')
@@ -77,11 +80,17 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const [source, setSource] = useState(editing?.source ?? '')
   const [analysis, setAnalysis] = useState(editing?.analysis ?? '')
   const [reflection, setReflection] = useState(editing?.reflection ?? '')
+  const [tags, setTags] = useState<string[]>(editing?.tags ?? [])
+  const [tagDraft, setTagDraft] = useState('')
   const [imageDataUrl, setImageDataUrl] = useState(editing?.imageDataUrl ?? '')
   const [imageBusy, setImageBusy] = useState(false)
   const [imageError, setImageError] = useState('')
   const [formErrors, setFormErrors] = useState<string[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
+  const stemRef = useRef<HTMLTextAreaElement>(null)
+  const studentAnsRef = useRef<HTMLTextAreaElement>(null)
+  const correctAnsRef = useRef<HTMLTextAreaElement>(null)
+  const activeFieldRef = useRef<'stem' | 'student' | 'correct'>('stem')
 
   const singleDuplicate = useMemo(
     () => findDuplicateWrong(stem, data.wrongs, editing?.id),
@@ -138,6 +147,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
 
   const changeSubject = (next: SubjectId) => {
     setSubject(next)
+    setSubjectTouched(true)
+    setAutoSubjectHint(false)
     const current = getKp(kpId)
     if (!kpTouched || current.subject !== next) {
       setKpId(suggestKp(next, `${stem}\n${correctAnswer}`, 'senior'))
@@ -146,7 +157,25 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
 
   const handleStemChange = (value: string) => {
     setStem(value)
-    if (!kpTouched && !isEditing) setKpId(suggestKp(subject, `${value}\n${correctAnswer}`, stage))
+    if (isEditing) return
+    const trimmed = value.trim()
+    let activeSubject = subject
+    if (!subjectTouched && trimmed.length >= 4) {
+      const detected = detectSubject(trimmed)
+      const confident =
+        detected === 'physics' ||
+        (detected === 'math' && trimmed.length >= 5) ||
+        (detected === 'english' && (trimmed.match(/[A-Za-z]{2,}/g) || []).length >= 3) ||
+        (detected === 'chinese' && trimmed.length >= 10)
+      if (confident && detected !== subject) {
+        activeSubject = detected
+        setSubject(detected)
+        setAutoSubjectHint(true)
+      }
+    }
+    if (!kpTouched) {
+      setKpId(suggestKp(activeSubject, `${value}\n${correctAnswer}`, stage))
+    }
   }
 
   const changeType = (next: QuestionType) => {
@@ -162,6 +191,15 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const toggleReason = (reason: ErrorReason) => {
     setErrorReasons((prev) => (prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]))
   }
+
+  const PRESET_TAGS = ['期中', '期末', '月考', '一模', '压轴题', '高频易错']
+  const addTag = (raw: string) => {
+    const clean = raw.trim().replace(/^#+/, '').slice(0, 12)
+    if (!clean) return
+    setTags((prev) => (prev.includes(clean) || prev.length >= 8 ? prev : [...prev, clean]))
+    setTagDraft('')
+  }
+  const removeTag = (target: string) => setTags((prev) => prev.filter((t) => t !== target))
 
   const onPickImage = async (file: File | undefined) => {
     if (!file) return
@@ -222,6 +260,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       source: source.trim() || (isEditing ? editing?.source : '手动录入') || '手动录入',
       analysis: analysis.trim() || undefined,
       reflection: reflection.trim() || undefined,
+      tags: tags.length ? tags : undefined,
       imageDataUrl: imageDataUrl || undefined,
     }
     if (isEditing && editing) {
@@ -305,7 +344,9 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
             <div className="form-section">
               <div className="form-row two">
                 <div className="field">
-                  <label className="label">学科</label>
+                  <label className="label">
+                    学科{autoSubjectHint && <span className="label-soft">已自动识别，可修改</span>}
+                  </label>
                   <div className="segmented">
                     {SUBJECT_ORDER.map((id) => (
                       <TypeButton key={id} active={subject === id} onClick={() => changeSubject(id)}>
@@ -366,7 +407,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
               </div>
             </div>
 
-            {(type === 'choice' || ['阅读理解', '阅读与表达', '现代文阅读', '古诗文阅读', '阅读与七选五'].includes(getKp(kpId).module)) && (
+            {(type === 'choice' || ['现代文阅读', '古诗文阅读', '阅读与七选五'].includes(getKp(kpId).module)) && (
               <div className="field">
                 <label className="label" htmlFor="import-passage">阅读材料 / 短文 <span className="label-soft">选择题和阅读题可填</span></label>
                 <textarea
@@ -383,13 +424,30 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
             <div className="field">
               <label className="label" htmlFor="import-stem">题目内容 <span className="label-required">必填</span></label>
               <textarea
+                ref={stemRef}
                 id="import-stem"
                 className="textarea"
                 rows={3}
                 value={stem}
+                onFocus={() => { activeFieldRef.current = 'stem' }}
                 onChange={(event) => handleStemChange(event.target.value)}
                 placeholder="例如：一物体从静止开始做匀加速直线运动，a＝2 m/s²，3 s 后的位移为多少？"
               />
+              {(subject === 'math' || subject === 'physics') && (
+                <SymbolBar
+                  compact
+                  subject={subject}
+                  onInsert={(sym) => {
+                    if (activeFieldRef.current === 'student') {
+                      insertSymbolAtCursor(studentAnsRef.current, studentAnswer, sym, setStudentAnswer)
+                    } else if (activeFieldRef.current === 'correct') {
+                      insertSymbolAtCursor(correctAnsRef.current, correctAnswer, sym, setCorrectAnswer)
+                    } else {
+                      insertSymbolAtCursor(stemRef.current, stem, sym, handleStemChange)
+                    }
+                  }}
+                />
+              )}
               {singleDuplicate && (
                 <div className="dup-alert" role="status">
                   <AlertTriangle size={15} />
@@ -455,10 +513,12 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                   <div className="field">
                     <label className="label" htmlFor="import-student">孩子的答案 <span className="label-required">必填</span></label>
                     <textarea
+                      ref={studentAnsRef}
                       id="import-student"
                       className="textarea"
                       rows={type === 'solution' ? 3 : 2}
                       value={studentAnswer}
+                      onFocus={() => { activeFieldRef.current = 'student' }}
                       onChange={(event) => setStudentAnswer(event.target.value)}
                       placeholder="孩子当时写的答案；没写可以填“未作答”。"
                     />
@@ -466,10 +526,12 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                   <div className="field">
                     <label className="label" htmlFor="import-correct">正确答案 <span className="label-required">必填</span></label>
                     <textarea
+                      ref={correctAnsRef}
                       id="import-correct"
                       className="textarea"
                       rows={type === 'solution' ? 3 : 2}
                       value={correctAnswer}
+                      onFocus={() => { activeFieldRef.current = 'correct' }}
                       onChange={(event) => setCorrectAnswer(event.target.value)}
                       placeholder="正确答案或关键步骤。"
                     />
@@ -531,7 +593,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                 rows={2}
                 value={analysis}
                 onChange={(event) => setAnalysis(event.target.value)}
-                placeholder="例如：只算了第一步，漏看了“还剩多少页”。"
+                placeholder="例如：只算了刹车公式，忘记先判断停止时间 t₀＝v₀/a。"
               />
             </div>
 
@@ -543,8 +605,55 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                 rows={2}
                 value={reflection}
                 onChange={(event) => setReflection(event.target.value)}
-                placeholder="例如：以后见到“还剩”“比……多”先圈关键词，再画线段图。"
+                placeholder="例如：刹车题先算 t₀；函数求值先看定义域和单调区间。"
               />
+            </div>
+
+            <div className="field">
+              <label className="label" htmlFor="import-tag-input">自定义标签 <span className="label-soft">选填 · 最多 8 个，回车添加</span></label>
+              <div className="tag-editor">
+                <div className="tag-editor-row">
+                  <input
+                    id="import-tag-input"
+                    className="input input-sm"
+                    value={tagDraft}
+                    onChange={(event) => setTagDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if ((event.key === 'Enter' || event.key === ',' || event.key === '，') && !event.nativeEvent.isComposing) {
+                        event.preventDefault()
+                        addTag(tagDraft)
+                      }
+                    }}
+                    placeholder="如：期中、一模、压轴题"
+                    maxLength={12}
+                  />
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => addTag(tagDraft)} disabled={!tagDraft.trim()}>
+                    <Plus size={14} /> 添加
+                  </button>
+                </div>
+                <div className="chip-wrap">
+                  {PRESET_TAGS.map((preset) => {
+                    const active = tags.includes(preset)
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`chip chip-sm ${active ? 'is-active' : ''}`}
+                        onClick={() => (active ? removeTag(preset) : addTag(preset))}
+                      >
+                        #{preset}
+                      </button>
+                    )
+                  })}
+                  {tags
+                    .filter((t) => !PRESET_TAGS.includes(t))
+                    .map((custom) => (
+                      <button key={custom} type="button" className="chip chip-sm is-active" onClick={() => removeTag(custom)}>
+                        #{custom} <X size={12} />
+                      </button>
+                    ))}
+                </div>
+              </div>
             </div>
 
             {formErrors.length > 0 && (

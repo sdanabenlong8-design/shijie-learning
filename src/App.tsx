@@ -263,7 +263,7 @@ function AppShell() {
             </div>
           </div>
           <div className="mobile-topbar-right">
-            <span className="mobile-stage-btn" aria-label="当前学段">
+            <span className="mobile-region-pill" aria-label="当前地区">
               高中 · {REGION.city}
             </span>
             <button type="button" className="profile-btn compact" onClick={() => setProfileOpen(true)} aria-label="孩子档案">

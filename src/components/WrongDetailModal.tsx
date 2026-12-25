@@ -9,9 +9,12 @@ import {
   Lightbulb,
   NotebookPen,
   PencilLine,
+  Plus,
   RefreshCw,
+  Tag,
   Target,
   Trash2,
+  X,
 } from 'lucide-react'
 import type { WrongQuestion } from '../types'
 import { ERROR_REASON_ADVICE, STATUS_META, SUBJECTS } from '../data/subjects'
@@ -42,11 +45,30 @@ export default function WrongDetailModal({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [reflectionDraft, setReflectionDraft] = useState(wrong.reflection ?? '')
   const [editingReflection, setEditingReflection] = useState(false)
+  const [tagDraft, setTagDraft] = useState('')
 
   useEffect(() => {
     setReflectionDraft(wrong.reflection ?? '')
     setEditingReflection(false)
+    setTagDraft('')
   }, [wrong.id, wrong.reflection])
+
+  const addDetailTag = (raw: string) => {
+    const clean = raw.trim().replace(/^#+/, '').slice(0, 12)
+    if (!clean) return
+    const current = wrong.tags ?? []
+    if (current.includes(clean) || current.length >= 8) {
+      setTagDraft('')
+      return
+    }
+    updateWrong(wrong.id, { tags: [...current, clean] })
+    setTagDraft('')
+  }
+
+  const removeDetailTag = (target: string) => {
+    const next = (wrong.tags ?? []).filter((t) => t !== target)
+    updateWrong(wrong.id, { tags: next.length ? next : undefined })
+  }
 
   const saveReflection = () => {
     const trimmed = reflectionDraft.trim()
@@ -219,6 +241,48 @@ export default function WrongDetailModal({
           <p className="detail-reflection-text">{wrong.reflection}</p>
         ) : (
           <p className="muted-text small">还没有写反思笔记。订正完用一句话记下“下次怎么避免再错”，复习时最管用。</p>
+        )}
+      </div>
+
+      <div className="detail-tags-block">
+        <div className="detail-tags-head">
+          <h4><Tag size={14} /> 自定义标签</h4>
+          <div className="detail-tag-add">
+            <input
+              className="input input-xs"
+              value={tagDraft}
+              onChange={(event) => setTagDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if ((event.key === 'Enter' || event.key === ',' || event.key === '，') && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  addDetailTag(tagDraft)
+                }
+              }}
+              placeholder="加标签，回车确认"
+              aria-label="添加标签"
+              maxLength={12}
+            />
+            <button type="button" className="btn btn-secondary btn-xs" onClick={() => addDetailTag(tagDraft)} disabled={!tagDraft.trim()}>
+              <Plus size={12} /> 添加
+            </button>
+          </div>
+        </div>
+        {(wrong.tags?.length ?? 0) > 0 ? (
+          <div className="chip-wrap">
+            {wrong.tags!.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className="wrong-tag-chip is-removable"
+                onClick={() => removeDetailTag(tag)}
+                title="点击移除标签"
+              >
+                #{tag} <X size={11} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="muted-text small">还没有标签，可标记如「期中」「一模」「压轴题」方便考前集中刷。</p>
         )}
       </div>
 

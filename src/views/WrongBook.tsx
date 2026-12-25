@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CheckSquare,
   ChevronDown,
+  FileSpreadsheet,
   Filter,
   Inbox,
   NotebookPen,
@@ -27,6 +28,7 @@ import { getKp, getKpLabel, getSubjectKpsInOrder } from '../data/curriculum'
 import { getDueWrongs, isDue } from '../lib/analytics'
 import { configForWrong, buildReviewConfig, buildRetryConfig } from '../lib/practice'
 import { openWorksheet } from '../lib/worksheet'
+import { downloadWrongsCsv } from '../lib/csv'
 import { dayOffset, formatDate, truncate } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import { EmptyState, ReasonChip, Stars, StatusBadge, SubjectBadge } from '../components/ui'
@@ -64,6 +66,7 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
   const [kpFilter, setKpFilter] = useState('all')
   const [reasonFilter, setReasonFilter] = useState<ReasonFilter>('all')
   const [diffFilter, setDiffFilter] = useState<DifficultyFilter>('all')
+  const [tagFilter, setTagFilter] = useState('all')
   const [sortBy, setSortBy] = useState<SortKey>('newest')
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(8)
@@ -73,18 +76,30 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
 
   useEffect(() => {
     setVisibleCount(8)
-  }, [subject, status, kpFilter, reasonFilter, diffFilter, sortBy, search])
+  }, [subject, status, kpFilter, reasonFilter, diffFilter, tagFilter, sortBy, search])
 
   useEffect(() => {
     setKpFilter('all')
   }, [subject, stage])
 
   useEffect(() => {
-    // 切换学段时退出批量模式并清空选择
+    // 重置筛选维度时退出批量模式并清空选择
     setBulkMode(false)
     setSelectedIds(new Set())
     setConfirmBulkDelete(false)
   }, [stage])
+
+  const allTags = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const w of wrongs) {
+      for (const t of w.tags ?? []) {
+        counts.set(t, (counts.get(t) ?? 0) + 1)
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+      .map(([tag]) => tag)
+  }, [wrongs])
 
   const dueWrongs = useMemo(() => getDueWrongs(data), [data])
 
@@ -119,9 +134,10 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
         return w.errorReasons.includes(reasonFilter)
       })
       .filter((w) => (diffFilter === 'all' ? true : String(w.difficulty) === diffFilter))
+      .filter((w) => (tagFilter === 'all' ? true : (w.tags ?? []).includes(tagFilter)))
       .filter((w) => {
         if (!keyword) return true
-        const haystack = `${w.stem} ${w.analysis ?? ''} ${w.reflection ?? ''} ${w.source ?? ''} ${getKpLabel(w.kpId)} ${w.studentAnswer} ${w.correctAnswer}`.toLowerCase()
+        const haystack = `${w.stem} ${w.analysis ?? ''} ${w.reflection ?? ''} ${(w.tags ?? []).join(' ')} ${w.source ?? ''} ${getKpLabel(w.kpId)} ${w.studentAnswer} ${w.correctAnswer}`.toLowerCase()
         return haystack.includes(keyword)
       })
 
@@ -139,7 +155,7 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
       return [...list].sort((a, b) => b.difficulty - a.difficulty || b.createdAt - a.createdAt)
     }
     return [...list].sort((a, b) => b.createdAt - a.createdAt)
-  }, [wrongs, subject, status, kpFilter, reasonFilter, diffFilter, sortBy, search])
+  }, [wrongs, subject, status, kpFilter, reasonFilter, diffFilter, tagFilter, sortBy, search])
 
   const selectedWrongs = useMemo(
     () => filtered.filter((w) => selectedIds.has(w.id)),
@@ -210,6 +226,18 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
     else notify('浏览器拦截了新窗口，已改为下载练习卷文件。', 'info')
   }
 
+  const bulkCsv = () => {
+    if (!selectedWrongs.length) return
+    downloadWrongsCsv(selectedWrongs)
+    notify(`已导出 ${selectedWrongs.length} 道错题的 CSV 台账。`, 'success')
+  }
+
+  const exportCsv = () => {
+    if (!filtered.length) return
+    downloadWrongsCsv(filtered)
+    notify(`已导出 ${filtered.length} 道错题的 CSV 台账（可用 Excel 直接打开）。`, 'success')
+  }
+
   const bulkDelete = () => {
     const ids = selectedWrongs.map((w) => w.id)
     if (!ids.length) return
@@ -224,6 +252,7 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
     kpFilter !== 'all' ||
     reasonFilter !== 'all' ||
     diffFilter !== 'all' ||
+    tagFilter !== 'all' ||
     sortBy !== 'newest' ||
     search.trim() !== ''
   const clearFilters = () => {
@@ -232,6 +261,7 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
     setKpFilter('all')
     setReasonFilter('all')
     setDiffFilter('all')
+    setTagFilter('all')
     setSortBy('newest')
     setSearch('')
   }
@@ -391,6 +421,19 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                   <option value="2">★★ 进阶</option>
                   <option value="3">★★★ 挑战</option>
                 </select>
+                {allTags.length > 0 && (
+                  <select
+                    className="select select-sm"
+                    value={tagFilter}
+                    onChange={(event) => setTagFilter(event.target.value)}
+                    aria-label="按标签筛选"
+                  >
+                    <option value="all">全部标签</option>
+                    {allTags.map((tag) => (
+                      <option key={tag} value={tag}>#{tag}</option>
+                    ))}
+                  </select>
+                )}
                 <div className="select-with-icon">
                   <ArrowUpDown size={14} />
                   <select
@@ -424,6 +467,9 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                 <button type="button" className="btn btn-secondary btn-sm" onClick={exportWorksheet} disabled={!filtered.length}>
                   <Printer size={15} /> 导出练习卷
                 </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!filtered.length}>
+                  <FileSpreadsheet size={15} /> 导出 CSV
+                </button>
               </div>
             </div>
           </section>
@@ -448,6 +494,9 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={bulkWorksheet} disabled={!selectedWrongs.length}>
                   <Printer size={15} /> 导出选中
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={bulkCsv} disabled={!selectedWrongs.length}>
+                  <FileSpreadsheet size={15} /> 导出 CSV
                 </button>
                 {confirmBulkDelete ? (
                   <span className="bulk-delete-confirm">
@@ -541,6 +590,9 @@ export default function WrongBook({ onOpenImport, onOpenDetail, onStartPractice 
                           ))}
                           {wrong.errorReasons.length === 0 && <span className="muted-text small">未标注错因</span>}
                           <Stars value={wrong.difficulty} />
+                          {(wrong.tags ?? []).slice(0, 3).map((tag) => (
+                            <span key={tag} className="wrong-tag-chip">#{tag}</span>
+                          ))}
                           {wrong.source && <span className="wrong-source">{wrong.source}</span>}
                         </div>
                         <div className="wrong-card-actions">
