@@ -8,6 +8,7 @@ import {
   MapPin,
   NotebookTabs,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -53,7 +54,7 @@ interface ImportState {
 }
 
 function AppShell() {
-  const { data, stage, notify, updateProfile } = useApp()
+  const { data, stage, notify, updateProfile, update, applyUpdate } = useApp()
   const { profile, wrongs } = data
   const [view, setView] = useState<ViewId>('dashboard')
   const [insightsSubject, setInsightsSubject] = useState<SubjectId>('math')
@@ -80,6 +81,19 @@ function AppShell() {
   }, [wrongs, detailId])
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+
+  // 用户点击“刷新”后，等待中的新 Service Worker 接管（controllerchange）时自动重载页面
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    let refreshing = false
+    const onControllerChange = () => {
+      if (refreshing || !update.needRefresh) return
+      refreshing = true
+      window.location.reload()
+    }
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
+  }, [update.needRefresh])
 
   const navigate = (nextView: ViewId, param?: string) => {
     if (nextView === 'insights' && param && param in SUBJECTS) {
@@ -130,8 +144,11 @@ function AppShell() {
     scrollTop()
   }
 
-  const handleRestart = (config: PracticeConfig) => {
-    setPractice(restartConfig(data, config))
+  const handleRestart = (nextConfig?: PracticeConfig, fallback?: PracticeConfig) => {
+    // 传入「下一步建议」的下组练习时直接使用，否则按当前练习重新出题
+    const target = nextConfig ?? (fallback ? restartConfig(data, fallback) : null)
+    if (!target) return
+    setPractice(target)
     setSessionKey((key) => key + 1)
     scrollTop()
   }
@@ -248,6 +265,11 @@ function AppShell() {
       </aside>
 
       <div className="app-main">
+        {update.needRefresh && (
+          <button type="button" className="topbar-update" onClick={() => applyUpdate()}>
+            <RefreshCw size={14} /> 发现新版本 · 点此刷新
+          </button>
+        )}
         <header className="topbar">
           <div className="topbar-title">
             <span className="topbar-crumb">拾阶 · {meta.title}</span>

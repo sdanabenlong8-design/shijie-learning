@@ -6,6 +6,7 @@ import { scopeDataByStage } from '../lib/analytics'
 import { normalizeProfileGrade, stageOfGrade } from '../data/subjects'
 import { stageOfKp } from '../data/curriculum'
 import { clearImages, getAllImages, removeImages, saveImage } from '../lib/imageStore'
+import { getSwUpdateState, subscribeSwUpdate } from '../lib/swUpdate'
 import { dayOffset, uid } from '../lib/utils'
 
 const STORAGE_KEY = 'shijie-learning-state-v1'
@@ -47,6 +48,10 @@ interface AppContextValue {
   toast: ToastMessage | null
   notify: (message: string, tone?: ToastTone) => void
   dismissToast: () => void
+  /** Service Worker 新版本是否已就绪 */
+  update: { needRefresh: boolean }
+  /** 让等待中的新版本立即接管（之后调用方刷新页面） */
+  applyUpdate: () => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -184,6 +189,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const dismissToast = useCallback(() => setToast(null), [])
+
+  // 监听 Service Worker 新版本（发现新版时在顶部提示用户刷新）
+  const [needRefresh, setNeedRefresh] = useState(false)
+  useEffect(() => subscribeSwUpdate(setNeedRefresh), [])
+  const update = useMemo(() => getSwUpdateState(), [needRefresh])
+  const applyUpdate = useCallback(() => {
+    const reg = navigator.serviceWorker?.getRegistration()
+    if (!reg) return
+    reg
+      .then((registration) => {
+        registration?.waiting?.postMessage({ type: 'SKIP_WAITING' })
+      })
+      .catch(() => {})
+  }, [])
 
   const addWrongs = useCallback((inputs: NewWrongInput[]): WrongQuestion[] => {
     const now = Date.now()
@@ -329,6 +348,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       notify,
       dismissToast,
+      update,
+      applyUpdate,
     }),
     [
       data,
@@ -346,6 +367,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       notify,
       dismissToast,
+      update,
+      applyUpdate,
     ],
   )
 

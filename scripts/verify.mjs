@@ -249,13 +249,70 @@ try {
     log('skip shows step-by-step solution', steps >= 2, `steps=${steps}`)
     await page.screenshot({ path: path.join(shots, '16-practice-solution.png'), fullPage: true })
 
+    // C: 键盘快捷作答 —— Enter 进入下一题 / H 显示提示 / 数字键选选项
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+    const indexBefore = await page.evaluate(() => document.querySelector('.practice-progress-label span')?.textContent || '')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(450)
+    const indexAfter = await page.evaluate(() => document.querySelector('.practice-progress-label span')?.textContent || '')
+    log('keyboard Enter advances to next question', indexBefore !== indexAfter && (await page.locator('.feedback-panel').count()) === 0, `${indexBefore} -> ${indexAfter}`)
+
+    const nextIsChoice = (await page.locator('.option-item').count()) > 0
+    if (nextIsChoice) {
+      await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+      await page.keyboard.press('2')
+      await page.waitForTimeout(150)
+      const selected = await page.locator('.option-item.is-selected').count()
+      const selectedLetter = selected ? await page.locator('.option-item.is-selected .option-letter').innerText() : ''
+      log('keyboard number key selects choice option', selected === 1 && selectedLetter.trim() === 'B', `selected=${selected} letter=${selectedLetter}`)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(450)
+      log('keyboard Enter submits choice answer', (await page.locator('.feedback-panel').count()) > 0, '')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(450)
+    }
+
+    if ((await page.locator('.hint-trigger').count()) > 0) {
+      await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+      await page.keyboard.press('h')
+      await page.waitForTimeout(250)
+      const hintAfterKey = await page.locator('.hint-box').count()
+      log('keyboard H reveals hint', hintAfterKey > 0, `hintBox=${hintAfterKey}`)
+      if (nextIsChoice) {
+        // 上一题已答，下一题直接看解析进入反馈，再按 Enter 回到普通题目
+        await page.getByRole('button', { name: /我卡住了，看解析/ }).click()
+        await page.waitForTimeout(300)
+        await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(400)
+      }
+    }
+
     // Finish remaining questions by skipping
+    let keyboardChoiceTested = nextIsChoice
     for (let guard = 0; guard < 12; guard++) {
+      if (await page.locator('.result-hero, .result-wrap').count()) break
+      // 当前可能处于反馈面板（有“下一题”），也可能已经回到答题区（没有“下一题”按钮）
       const nextBtn = page.locator('.feedback-actions button', { hasText: /下一题|完成练习/ }).first()
-      if (!(await nextBtn.count())) break
-      await nextBtn.click()
-      await page.waitForTimeout(400)
-      if (await page.locator('.result-view, .result-hero').count()) break
+      if (await nextBtn.count()) {
+        await nextBtn.click()
+        await page.waitForTimeout(400)
+      }
+      if (await page.locator('.result-hero, .result-wrap').count()) break
+      // 遇到选择题时，顺便验证数字键选选项 + Enter 提交（引导练习首题不一定是选择题）
+      if (!keyboardChoiceTested && (await page.locator('.option-item').count()) > 0 && (await page.locator('.feedback-panel').count()) === 0) {
+        await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+        await page.keyboard.press('2')
+        await page.waitForTimeout(150)
+        const selected = await page.locator('.option-item.is-selected').count()
+        const selectedLetter = selected ? await page.locator('.option-item.is-selected .option-letter').innerText() : ''
+        log('keyboard number key selects choice option', selected === 1 && selectedLetter.trim() === 'B', `selected=${selected} letter=${selectedLetter}`)
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(450)
+        log('keyboard Enter submits choice answer', (await page.locator('.feedback-panel').count()) > 0, '')
+        keyboardChoiceTested = true
+        continue
+      }
       const skip = page.locator('.answer-actions button', { hasText: /看解析/ }).first()
       if (await skip.count()) {
         await skip.click()
@@ -269,6 +326,11 @@ try {
     const resultText = await page.locator('.app-content, body').first().innerText()
     log('practice finishes and records session', sAfter.sessions.length === sBefore.sessions.length + 1, `sessions ${sBefore.sessions.length} -> ${sAfter.sessions.length}`)
     log('result view shows mastery change', /掌握度|再练一组|需要再看的题/.test(resultText), '')
+    // B: 结果页“下一步建议”卡片
+    const nextCard = page.locator('.result-next')
+    const nextTitle = (await nextCard.locator('h3').count()) ? await nextCard.locator('h3').innerText().catch(() => '') : ''
+    const nextBtnText = (await nextCard.locator('.result-next-btn').count()) ? await nextCard.locator('.result-next-btn').innerText().catch(() => '') : ''
+    log('result view shows next-step suggestion', (await nextCard.count()) > 0 && nextTitle.length > 0 && nextBtnText.length > 0, `title=${nextTitle.slice(0, 24)} btn=${nextBtnText.trim()}`)
     await page.screenshot({ path: path.join(shots, '17-practice-result.png'), fullPage: true })
     // expand first "看思路" in result
     const lookBtn = page.getByRole('button', { name: /看思路/ }).first()
@@ -300,9 +362,33 @@ try {
     await page.waitForTimeout(600)
     let correctPhaseSeen = 0
     let firstTrySeen = 0
+    let choiceKeyboardChecked = false
     for (let guard = 0; guard < 12; guard++) {
       if (await page.locator('.result-hero').count()) break
       if ((await page.locator('.option-item').count()) > 0) {
+        // C: 键盘作答（选择题）——数字键选 B + Enter 提交
+        if (!choiceKeyboardChecked) {
+          choiceKeyboardChecked = true
+          await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+          await page.keyboard.press('2')
+          await page.waitForTimeout(150)
+          const sel = await page.locator('.option-item.is-selected').count()
+          const selLetter = sel ? await page.locator('.option-item.is-selected .option-letter').innerText() : ''
+          log('keyboard number key selects choice option', sel === 1 && selLetter.trim() === 'B', `selected=${sel} letter=${selLetter}`)
+          await page.keyboard.press('Enter')
+          await page.waitForTimeout(450)
+          const feedbackShown = (await page.locator('.feedback-panel').count()) > 0
+          log('keyboard Enter submits choice answer', feedbackShown, '')
+          if (feedbackShown) {
+            if (await page.locator('.feedback-panel.is-correct').count()) {
+              correctPhaseSeen += 1
+              if (await page.locator('.feedback-panel').getByText(/一次就答对/).count()) firstTrySeen += 1
+            }
+            const nextAfterKey = page.locator('.feedback-actions button', { hasText: /下一题|完成练习/ }).first()
+            if (await nextAfterKey.count()) { await nextAfterKey.click(); await page.waitForTimeout(400) }
+            continue
+          }
+        }
         // try option A, then option B
         let answered = false
         for (let opt = 0; opt < 2 && !answered; opt++) {
@@ -858,6 +944,49 @@ try {
   await mp.waitForTimeout(500)
   await mp.screenshot({ path: path.join(shots, '22-mobile-insights.png'), fullPage: true })
   await mctx.close()
+
+  // E: Service Worker 更新提示（首访不误报；发布新 sw.js 后出现“发现新版本”）
+  {
+    const uctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const up = await uctx.newPage()
+    up.on('console', (msg) => { if (msg.type() === 'error') errors.push('[update console] ' + msg.text()) })
+    up.on('pageerror', (err) => errors.push('[update pageerror] ' + err.message))
+    await up.goto(url, { waitUntil: 'load' })
+    await up.waitForSelector('.app-shell')
+    await up.evaluate(() => navigator.serviceWorker.ready)
+    await up.waitForTimeout(800)
+    const updateAfterFirstVisit = await up.locator('.topbar-update').count()
+    log('no update prompt on first visit', updateAfterFirstVisit === 0, `banner=${updateAfterFirstVisit}`)
+    // 模拟线上发布了一版新的 sw.js
+    const swPath = path.join(distDir, 'sw.js')
+    const originalSw = fs.readFileSync(swPath, 'utf8')
+    fs.appendFileSync(swPath, '\n// e2e-update-marker ' + Date.now() + '\n')
+    try {
+      await up.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration()
+        await reg.update()
+      })
+      await up.waitForSelector('.topbar-update', { timeout: 15000 })
+      const updateText = await up.locator('.topbar-update').innerText()
+      await up.screenshot({ path: path.join(shots, '41-update-banner.png') })
+      log('update banner appears when new sw.js is published', /发现新版本/.test(updateText), updateText.trim())
+      await Promise.all([
+        up.waitForEvent('load', { timeout: 15000 }).catch(() => null),
+        up.locator('.topbar-update').click(),
+      ])
+      await up.waitForSelector('.app-shell')
+      await up.waitForTimeout(800)
+      const updateAfterReload = await up.locator('.topbar-update').count()
+      const activeSwController = await up.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration()
+        return Boolean(reg && reg.active && navigator.serviceWorker.controller)
+      })
+      log('clicking update banner reloads into the new version', updateAfterReload === 0 && activeSwController, `banner=${updateAfterReload} controller=${activeSwController}`)
+    } finally {
+      fs.writeFileSync(swPath, originalSw)
+    }
+    await uctx.close()
+  }
 } catch (err) {
   console.error('SCRIPT ERROR:', err)
   errors.push('[script] ' + err.message)

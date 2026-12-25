@@ -423,6 +423,29 @@ img {
   border-color: transparent;
 }
 
+.topbar-update {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid #cfdcd3;
+  background: var(--sun);
+  color: var(--forest-deep);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.topbar-update:hover {
+  background: #ffc95a;
+}
+
 .profile-btn {
   display: flex;
   align-items: center;
@@ -4748,12 +4771,189 @@ img {
   flex-shrink: 0;
 }
 
+.result-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  border-color: #d6e4d8;
+  background: linear-gradient(135deg, #f5faf6, #fffdf8 72%);
+}
+
+.result-next-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--forest);
+  color: #fff9ec;
+  box-shadow: 0 12px 24px -14px rgba(35, 77, 59, 0.8);
+}
+
+.result-next-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.result-next-body .eyebrow {
+  color: var(--forest);
+  margin-bottom: 3px;
+}
+
+.result-next-body h3 {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.result-next-body p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.result-next-btn {
+  flex-shrink: 0;
+  padding: 10px 17px;
+}
+
 .result-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 9px;
   padding: 4px 0 8px;
+}
+
+/* 键盘快捷键提示 */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: var(--ink-3);
+  font-family: 'SF Mono', 'Consolas', 'Menlo', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.option-item .kbd {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.option-item {
+  position: relative;
+}
+
+.shortcut-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--forest-mist);
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.shortcut-bar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.shortcut-bar .shortcut-title {
+  color: var(--forest);
+  font-weight: 600;
+}
+
+.hint-trigger .kbd,
+.hint-more .kbd {
+  margin-left: 2px;
+}
+
+.hint-trigger .hint-key {
+  margin-left: 4px;
+}
+
+.feedback-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.feedback-key {
+  color: var(--forest);
+  border-color: #cfe0d3;
+  background: var(--forest-mist);
+}
+
+/* 新版本提示 */
+.update-toast {
+  gap: 6px;
+  padding: 7px 8px 7px 13px;
+  background: var(--forest-deep);
+  box-shadow: 0 18px 44px -14px rgba(15, 40, 30, 0.6);
+}
+
+.update-toast > svg {
+  color: #f2b544;
+  flex-shrink: 0;
+}
+
+.update-toast-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--forest-deep);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.update-toast-btn:hover {
+  background: #ffc95a;
+  transform: translateY(-1px);
+}
+
+.update-toast-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: rgba(255, 249, 236, 0.7);
+  transition: all 0.18s ease;
+}
+
+.update-toast-close:hover {
+  background: rgba(255, 249, 236, 0.12);
+  color: #fff9ec;
 }
 
 .practice-empty {
@@ -7131,6 +7331,32 @@ img {
 
   .result-review {
     padding: 16px 13px;
+  }
+
+  .result-next {
+    flex-wrap: wrap;
+    padding: 14px 12px;
+    gap: 10px 12px;
+  }
+
+  .result-next-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .result-next-btn {
+    width: 100%;
+  }
+
+  .shortcut-bar {
+    display: none;
+  }
+
+  .option-item .kbd,
+  .hint-trigger .hint-key,
+  .feedback-key {
+    display: none;
   }
 
   .review-item-head {

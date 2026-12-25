@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,7 +23,7 @@ import { getKp, getKpLabel } from '../data/curriculum'
 import { computeKpStat } from '../lib/analytics'
 import { describeAnswer, describeGiven, isAnswerCorrect, normalizeUserAnswer } from '../lib/grading'
 import { generateQuestions } from '../lib/generator'
-import { configSubtitle, modeLabel } from '../lib/practice'
+import { configSubtitle, modeLabel, nextStepSuggestion } from '../lib/practice'
 import { dayOffset, extractChoiceLetter, formatDuration, uid } from '../lib/utils'
 import { useApp } from '../state/AppContext'
 import { Modal, ProgressRing, Stars, SubjectBadge, ToneBadge } from './ui'
@@ -36,7 +36,7 @@ function practiceLabel(config: PracticeConfig): string {
 interface PracticeSessionProps {
   config: PracticeConfig
   onExit: () => void
-  onRestart: (config: PracticeConfig) => void
+  onRestart: (nextConfig?: PracticeConfig, fallback?: PracticeConfig) => void
   onNavigate: (view: 'dashboard' | 'wrongs' | 'insights' | 'lessons' | 'growth', kpId?: string) => void
 }
 
@@ -144,7 +144,7 @@ function ResultView({
   summary: SessionSummary
   startScores: Record<string, number>
   data: AppState
-  onRestart: () => void
+  onRestart: (nextConfig?: PracticeConfig) => void
   onExit: () => void
   onNavigate: PracticeSessionProps['onNavigate']
 }) {
@@ -160,6 +160,20 @@ function ResultView({
   const beforeAvg = kpIds.length ? kpIds.reduce((sum, id) => sum + (startScores[id] ?? 0), 0) / kpIds.length : 0
   const afterAvg = kpIds.length ? kpIds.reduce((sum, id) => sum + computeKpStat(data, getKp(id)).score, 0) / kpIds.length : 0
   const delta = Math.round(afterAvg - beforeAvg)
+  const nextStep = nextStepSuggestion(data, config, kpIds, finalAccuracy, firstTryAccuracy)
+
+  const navigateAfterExit = (view: 'dashboard' | 'wrongs' | 'insights' | 'lessons' | 'growth', kpId?: string) => {
+    onExit()
+    onNavigate(view, kpId)
+  }
+
+  const goNextStep = () => {
+    if (nextStep.config) {
+      onRestart(nextStep.config)
+      return
+    }
+    if (nextStep.view) navigateAfterExit(nextStep.view, nextStep.kpId)
+  }
 
   let title = '别着急，我们找到了要补的地方'
   let subtitle = '把刚才的错题再跟着步骤走一遍，下一次就会更顺。'
@@ -172,11 +186,6 @@ function ResultView({
   } else if (finalAccuracy >= 60) {
     title = '进步正在发生，再巩固一轮'
     subtitle = '你已经订正了一部分题，趁热打铁再练一组同类题。'
-  }
-
-  const navigateAfterExit = (view: 'dashboard' | 'wrongs' | 'insights' | 'lessons' | 'growth', kpId?: string) => {
-    onExit()
-    onNavigate(view, kpId)
   }
 
   return (
@@ -304,8 +313,22 @@ function ResultView({
         )}
       </section>
 
+      <section className="result-next card">
+        <div className="result-next-icon">
+          <Route size={20} />
+        </div>
+        <div className="result-next-body">
+          <span className="eyebrow">下一步建议</span>
+          <h3>{nextStep.title}</h3>
+          <p>{nextStep.detail}</p>
+        </div>
+        <button type="button" className="btn btn-primary result-next-btn" onClick={goNextStep}>
+          {nextStep.actionLabel} <ArrowRight size={16} />
+        </button>
+      </section>
+
       <section className="result-actions">
-        <button type="button" className="btn btn-primary btn-lg" onClick={onRestart}>
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => onRestart()}>
           <RotateCcw size={18} /> 再练一组
         </button>
         {config.mode === 'review' || config.mode === 'similar' ? (
@@ -514,6 +537,60 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
 
   const revealHint = () => setHintLevel((level) => Math.min(3, level + 1))
 
+  // 键盘快捷作答（仅电脑端）：选择题 A–D / 1–4 选选项，Enter 提交 / 进入下一题，H 看提示
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (showExit || phase === 'done' || !q) return
+      const target = event.target as HTMLElement | null
+      const isTextField = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      const isButton = !!target && target.tagName === 'BUTTON'
+      // 正在用中文输入法组字时不拦截按键；带修饰键的组合键留给浏览器
+      if (event.isComposing || event.keyCode === 229) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
+      if (phase === 'answering' || phase === 'retry') {
+        if (q.type === 'choice' && q.options) {
+          // 选择题：按字母或数字直接选中选项（焦点在按钮上时不抢，交给按钮自己的键盘行为）
+          if (!isButton) {
+            const key = event.key.toUpperCase()
+            let pick = -1
+            if (key >= 'A' && key <= 'D') pick = key.charCodeAt(0) - 65
+            else if (key >= '1' && key <= '4') pick = Number(key) - 1
+            if (pick >= 0 && pick < q.options.length) {
+              event.preventDefault()
+              setInput(String.fromCharCode(65 + pick))
+              return
+            }
+          }
+          // Enter：已选选项时提交；提交按钮获得焦点时只处理不重复按下的那一次
+          if (
+            event.key === 'Enter' &&
+            input.trim() &&
+            (!isButton || (target?.classList.contains('answer-submit') && !event.repeat))
+          ) {
+            event.preventDefault()
+            submit()
+          }
+          return
+        }
+        // 填空题：输入框里 Enter 由输入框自己提交，其他位置按 H 看提示
+        if (event.key.toLowerCase() === 'h' && !isTextField) {
+          event.preventDefault()
+          revealHint()
+        }
+        return
+      }
+
+      // 已出结果：Enter 进入下一题 / 完成（焦点在按钮上时让按钮自己响应，避免触发两次）
+      if (event.key === 'Enter' && !isButton) {
+        event.preventDefault()
+        next()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
   if (!questions.length || !q) {
     return (
       <div className="practice-screen">
@@ -570,7 +647,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
           summary={summary}
           startScores={startScoresRef.current ?? {}}
           data={data}
-          onRestart={() => onRestart(config)}
+          onRestart={(nextConfig) => onRestart(nextConfig, config)}
           onExit={onExit}
           onNavigate={onNavigate}
         />
@@ -626,6 +703,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                     >
                       <span className="option-letter">{letter}</span>
                       <span className="option-text">{option}</span>
+                      {showAnswerArea && optionIndex < 4 && <span className="kbd option-key" aria-hidden="true">{optionIndex + 1}</span>}
                       {!showAnswerArea && letter === choiceCorrectLetter && <CheckCircle2 size={18} className="option-mark correct" />}
                       {!showAnswerArea && letter === choiceGivenLetter && letter !== choiceCorrectLetter && <XCircle size={18} className="option-mark wrong" />}
                     </button>
@@ -671,7 +749,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                 <div className="hint-area">
                   {hintLevel === 0 ? (
                     <button type="button" className="btn btn-ghost hint-trigger" onClick={revealHint}>
-                      <Lightbulb size={16} /> 需要一点提示？
+                      <Lightbulb size={16} /> 需要一点提示？ <span className="kbd hint-key">H</span>
                     </button>
                   ) : (
                     <div className="hint-box">
@@ -695,12 +773,25 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                 </div>
 
                 <div className="answer-actions">
-                  <button type="button" className="btn btn-primary btn-lg" onClick={submit} disabled={!input.trim()}>
+                  <button type="button" className="btn btn-primary btn-lg answer-submit" onClick={submit} disabled={!input.trim()}>
                     {phase === 'retry' ? '再试一次' : '提交批改'} <ArrowRight size={18} />
                   </button>
                   <button type="button" className="btn btn-ghost" onClick={skip}>
                     我卡住了，看解析
                   </button>
+                </div>
+
+                <div className="shortcut-bar" aria-hidden="true">
+                  <span className="shortcut-title">键盘快捷作答</span>
+                  {q.type === 'choice' && q.options ? (
+                    <>
+                      <span><span className="kbd">A</span>–<span className="kbd">D</span> / <span className="kbd">1</span>–<span className="kbd">4</span> 选选项</span>
+                      <span><span className="kbd">Enter</span> 提交</span>
+                    </>
+                  ) : (
+                    <span><span className="kbd">Enter</span> 提交答案</span>
+                  )}
+                  <span><span className="kbd">H</span> 提示</span>
                 </div>
               </>
             )}
@@ -781,7 +872,10 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                   <button type="button" className="btn btn-primary btn-lg" onClick={next}>
                     {isLast ? '完成练习' : '下一题'} <ArrowRight size={18} />
                   </button>
-                  {!isLast && <span className="feedback-hint">已答 {answeredCount} / {questions.length} 题</span>}
+                  <span className="feedback-hint">
+                    <span className="kbd feedback-key">Enter</span>
+                    {!isLast && <> 继续 · 已答 {answeredCount} / {questions.length} 题</>}
+                  </span>
                 </div>
               </div>
             )}
