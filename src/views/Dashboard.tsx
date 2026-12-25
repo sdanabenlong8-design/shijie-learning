@@ -108,7 +108,7 @@ export default function Dashboard({
   const isEmpty = wrongs.length === 0 && attempts.length === 0
   const weakCount = overallWeakest ? recommendedCount(overallWeakest.kp.id) : 5
   const weakTodayCount = overallWeakest ? getTodayKpAttempts(data, overallWeakest.kp.id) : 0
-  const recentWrongs = [...wrongs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 4)
+  const recentWrongs = [...wrongs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3)
   const weekTotal = daily.reduce((sum, d) => sum + d.total, 0)
   const weekCorrect = daily.reduce((sum, d) => sum + d.correct, 0)
   const todayLabel = `${formatDate(Date.now())} · ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()]}`
@@ -216,38 +216,46 @@ export default function Dashboard({
 
       <section className="stats-grid">
         <div className="stat-card card">
-          <div className="stat-card-top">
-            <span className="stat-icon coral"><BookMarked size={19} /></span>
-            <span className="stat-trend neutral">错题本</span>
+          <span className="stat-icon coral"><BookMarked size={18} /></span>
+          <div className="stat-body">
+            <div className="stat-value-row">
+              <strong className="stat-big">{wrongs.length}<small> 道</small></strong>
+              <span className="stat-trend neutral">错题本</span>
+            </div>
+            <span className="stat-sub">覆盖 {new Set(wrongs.map((w) => w.kpId)).size} 个考点</span>
           </div>
-          <strong className="stat-big">{wrongs.length}<small> 道</small></strong>
-          <span className="stat-sub">覆盖 {new Set(wrongs.map((w) => w.kpId)).size} 个考点</span>
         </div>
         <div className="stat-card card">
-          <div className="stat-card-top">
-            <span className="stat-icon green"><BadgeCheck size={19} /></span>
-            <span className="stat-trend up">{wrongs.length ? Math.round((masteredCount / wrongs.length) * 100) : 0}%</span>
+          <span className="stat-icon green"><BadgeCheck size={18} /></span>
+          <div className="stat-body">
+            <div className="stat-value-row">
+              <strong className="stat-big">{masteredCount}<small> 道</small></strong>
+              <span className="stat-trend up">{wrongs.length ? Math.round((masteredCount / wrongs.length) * 100) : 0}%</span>
+            </div>
+            <span className="stat-sub">已练到“已掌握”</span>
           </div>
-          <strong className="stat-big">{masteredCount}<small> 道</small></strong>
-          <span className="stat-sub">已经练到“已掌握”的错题</span>
         </div>
         <div className="stat-card card">
-          <div className="stat-card-top">
-            <span className="stat-icon sun"><CalendarClock size={19} /></span>
-            <span className="stat-trend neutral">今日</span>
+          <span className="stat-icon sun"><CalendarClock size={18} /></span>
+          <div className="stat-body">
+            <div className="stat-value-row">
+              <strong className="stat-big">{dueWrongs.length}<small> 道</small></strong>
+              <span className="stat-trend neutral">今日到期</span>
+            </div>
+            <span className="stat-sub">
+              {dueWrongs.length ? `最早 ${relativeDate(dueWrongs[0].nextReviewAt ?? Date.now())} 到期` : '今日暂无到期'}
+            </span>
           </div>
-          <strong className="stat-big">{dueWrongs.length}<small> 道</small></strong>
-          <span className="stat-sub">
-            {dueWrongs.length ? `最早 ${relativeDate(dueWrongs[0].nextReviewAt ?? Date.now())} 到期` : '今天没有到期错题'}
-          </span>
         </div>
         <div className="stat-card card">
-          <div className="stat-card-top">
-            <span className="stat-icon blue"><Target size={19} /></span>
-            <span className="stat-trend neutral">一次答对</span>
+          <span className="stat-icon blue"><Target size={18} /></span>
+          <div className="stat-body">
+            <div className="stat-value-row">
+              <strong className="stat-big">{accuracy === null ? '—' : `${accuracy}%`}</strong>
+              <span className="stat-trend neutral">一次答对</span>
+            </div>
+            <span className="stat-sub">累计 {firsts.length} 道练习题</span>
           </div>
-          <strong className="stat-big">{accuracy === null ? '—' : `${accuracy}%`}</strong>
-          <span className="stat-sub">累计 {firsts.length} 道练习题</span>
         </div>
       </section>
 
@@ -368,56 +376,26 @@ export default function Dashboard({
                       <MasteryBadge level={stat.level} />
                     </div>
                     <div className="subject-card-body">
-                      <ProgressRing value={stat.score ?? 0} size={78} stroke={8} color={meta.color}>
+                      <ProgressRing value={stat.score ?? 0} size={58} stroke={6} color={meta.color}>
                         <div className="ring-score">
                           <strong>{stat.score ?? '—'}</strong>
-                          <span>掌握度</span>
+                          <span>分</span>
                         </div>
                       </ProgressRing>
                       <div className="subject-card-info">
                         <div className="subject-main-line">
-                          <span>{stat.wrongCount} 道错题</span>
+                          <span>{stat.wrongCount} 错题</span>
                           <span className="dot-sep" />
-                          <span>{stat.attemptsCount} 次练习</span>
+                          <span>{stat.attemptsCount} 练习</span>
                         </div>
-                        <p>
-                          {weak ? <>最需关注：<b>{weak.kp.name}</b></> : '还没有足够的数据'}
+                        <p title={weak?.kp.name}>
+                          {weak ? <>关注：<b>{weak.kp.name}</b></> : '暂无数据'}
                         </p>
-                        <span className="subject-link">查看学情分析 <ChevronRight size={14} /></span>
                       </div>
                     </div>
                   </button>
                 )
               })}
-            </div>
-          </section>
-
-          <section className="card recent-card">
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">最近错题</span>
-                <h2>新录入的错题</h2>
-              </div>
-              <button type="button" className="text-link" onClick={() => onNavigate('wrongs')}>
-                查看全部 {wrongs.length} 道 <ArrowRight size={15} />
-              </button>
-            </div>
-            <div className="recent-list">
-              {recentWrongs.map((wrong) => (
-                <button type="button" key={wrong.id} className="recent-item" onClick={() => onOpenWrong(wrong.id)}>
-                  <span className="recent-dot" style={{ background: SUBJECTS[wrong.subject].color }} />
-                  <div className="recent-main">
-                    <div className="recent-tags">
-                      <span className="recent-subject">{SUBJECTS[wrong.subject].name}</span>
-                      <span className="recent-kp">{getKp(wrong.kpId).name}</span>
-                      <StatusBadge status={wrong.status} />
-                    </div>
-                    <p>{truncate(wrong.stem, 72)}</p>
-                  </div>
-                  <span className="recent-date">{relativeDate(wrong.createdAt)}</span>
-                  <ChevronRight size={17} className="recent-arrow" />
-                </button>
-              ))}
             </div>
           </section>
         </div>
@@ -472,24 +450,55 @@ export default function Dashboard({
                 <p>{weakestDiagnosis.patternAdvice}</p>
               </div>
               <div className="focus-actions">
-                <button type="button" className="btn btn-primary" onClick={() => onNavigate('lessons', overallWeakest.kp.id)}>
-                  <BookOpen size={16} /> 专项突破
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('lessons', overallWeakest.kp.id)}>
+                  <BookOpen size={15} /> 专项突破
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => startWeakness(overallWeakest.kp.id)}>
-                  直接练一组 <ArrowRight size={15} />
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => startWeakness(overallWeakest.kp.id)}>
+                  直接练一组 <ArrowRight size={14} />
                 </button>
               </div>
             </section>
           )}
-
-          <section className="parent-note">
-            <div className="parent-note-icon"><Lightbulb size={18} /></div>
-            <div>
-              <span className="eyebrow">给家长的一句话</span>
-              <p>陪孩子复盘时，多问“你当时是怎么想的”，少问“这么简单怎么又错了”。找到卡住的那一步，比多刷十道题更有用。</p>
-            </div>
-          </section>
         </aside>
+      </div>
+
+      <div className="dash-bottom">
+        <section className="card recent-card">
+          <div className="section-head compact">
+            <div>
+              <span className="eyebrow">最近错题</span>
+              <h2>新录入的错题</h2>
+            </div>
+            <button type="button" className="text-link" onClick={() => onNavigate('wrongs')}>
+              查看全部 {wrongs.length} 道 <ArrowRight size={15} />
+            </button>
+          </div>
+          <div className="recent-list">
+            {recentWrongs.map((wrong) => (
+              <button type="button" key={wrong.id} className="recent-item" onClick={() => onOpenWrong(wrong.id)}>
+                <span className="recent-dot" style={{ background: SUBJECTS[wrong.subject].color }} />
+                <div className="recent-main">
+                  <div className="recent-tags">
+                    <span className="recent-subject">{SUBJECTS[wrong.subject].name}</span>
+                    <span className="recent-kp">{getKp(wrong.kpId).name}</span>
+                    <StatusBadge status={wrong.status} />
+                  </div>
+                  <p>{truncate(wrong.stem, 64)}</p>
+                </div>
+                <span className="recent-date">{relativeDate(wrong.createdAt)}</span>
+                <ChevronRight size={16} className="recent-arrow" />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="parent-note">
+          <div className="parent-note-icon"><Lightbulb size={18} /></div>
+          <div>
+            <span className="eyebrow">给家长的一句话</span>
+            <p>陪孩子复盘时，多问“你当时是怎么想的”，少问“这么简单怎么又错了”。找到卡住的那一步，比多刷十道题更有用。</p>
+          </div>
+        </section>
       </div>
     </div>
   )
