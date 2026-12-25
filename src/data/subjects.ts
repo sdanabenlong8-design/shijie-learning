@@ -37,9 +37,27 @@ export const SUBJECTS: Record<SubjectId, SubjectMeta> = {
     ink: '#4d3273',
     tagline: '画受力、析过程，用定律把现象讲透',
   },
+  chemistry: {
+    id: 'chemistry',
+    name: '化学',
+    shortName: '化',
+    color: '#b86f1e',
+    soft: '#faeedb',
+    ink: '#7d4910',
+    tagline: '配方程、看守恒，用微观解释宏观变化',
+  },
+  biology: {
+    id: 'biology',
+    name: '生物',
+    shortName: '生',
+    color: '#2d8a68',
+    soft: '#e1f4ec',
+    ink: '#1b5e46',
+    tagline: '抓结构、理代谢，用因果串起生命规律',
+  },
 }
 
-export const SUBJECT_ORDER: SubjectId[] = ['math', 'chinese', 'english', 'physics']
+export const SUBJECT_ORDER: SubjectId[] = ['math', 'chinese', 'english', 'physics', 'chemistry', 'biology']
 
 /** 高中各学科的模块顺序（用于学情分析与专项突破排序） */
 export const SENIOR_MODULES: Record<SubjectId, string[]> = {
@@ -47,6 +65,8 @@ export const SENIOR_MODULES: Record<SubjectId, string[]> = {
   chinese: ['现代文阅读', '古诗文阅读', '语言文字运用', '写作'],
   english: ['动词与时态', '从句与非谓语', '阅读与七选五', '语法填空与写作'],
   physics: ['运动与力学', '曲线与天体', '功、能与动量', '静电场与电路', '磁场与电磁感应', '热光原与实验'],
+  chemistry: ['物质与计量', '结构与元素', '化学反应原理', '电化学与有机'],
+  biology: ['细胞与分子', '细胞代谢', '遗传与进化', '稳态与生态'],
 }
 
 export const SUBJECT_MODULES: Record<SubjectId, string[]> = SENIOR_MODULES
@@ -103,10 +123,10 @@ export const REGION = {
   province: '江苏',
   city: '南京',
   label: '江苏 · 南京',
-  examMode: '江苏新高考（3+1+2）',
-  examPaper: '语数英使用新课标 I 卷，物理由江苏省自主命题',
+  examMode: '江苏新高考（3+1+2）物化生',
+  examPaper: '语数英使用新课标 I 卷，物化生由江苏省自主命题',
   seniorNote:
-    '南京高中高一至高三适用；数学苏教版（2019）、语文统编版（2019）、英语译林版（2019）、物理人教版（2019）。',
+    '南京高中高一至高三（物化生组合）适用；数学/化学苏教版（2019）、语文统编版（2019）、英语译林版（2019）、物理/生物人教版（2019）。',
 }
 
 export const SENIOR_TEXTBOOKS: Record<SubjectId, string> = {
@@ -114,6 +134,8 @@ export const SENIOR_TEXTBOOKS: Record<SubjectId, string> = {
   chinese: '统编版（2019）',
   english: '译林版（2019）',
   physics: '人教版（2019）',
+  chemistry: '苏教版（2019）',
+  biology: '人教版（2019）',
 }
 
 export function modulesOfStage(subject: SubjectId, _stage?: Stage): string[] {

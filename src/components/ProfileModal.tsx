@@ -186,7 +186,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             <strong>本地离线版 · 数据只在这台设备</strong>
             <p>错题、练习记录和成长记录保存在当前浏览器里，不会上传服务器。清除浏览器缓存或换一台设备，数据不会跟着走，建议用下方「导出备份」留一份。</p>
             <p>
-              学情分析、同类题、批改和思路引导由内置题库与规则引擎完成，不调用大模型；当前内置高中数学、语文、英语、物理四科共 {getStageKpCount('senior')} 个核心考点（江苏南京）。
+              学情分析、同类题、批改和思路引导由内置题库与规则引擎完成，不调用大模型；当前内置高中数学、语文、英语、物理、化学、生物六科共 {getStageKpCount('senior')} 个核心考点（江苏南京）。
             </p>
           </div>
         </div>
@@ -249,7 +249,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <div className="danger-row">
             <div>
               <strong>恢复为示例学习档案</strong>
-              <p>用内置的“小树 · 高一”四科示例错题、练习记录和成长记录覆盖当前全部数据，方便重新体验完整流程。</p>
+              <p>用内置的“小树 · 高一”六科示例错题、练习记录和成长记录覆盖当前全部数据，方便重新体验完整流程。</p>
             </div>
             {confirmReset ? (
               <div className="danger-actions">

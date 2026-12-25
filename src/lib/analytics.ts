@@ -13,7 +13,7 @@ import { ERROR_REASON_ADVICE, ERROR_REASONS, SUBJECTS, SUBJECT_ORDER } from '../
 import { getSubjectKpsInOrder, stageOfKp } from '../data/curriculum'
 import { clamp, dayOffset, endOfDay, startOfDay, weekdayShort } from './utils'
 
-/** 过滤为当前高中四科数据 */
+/** 过滤为当前高中六科数据 */
 export function scopeDataByStage(data: AppState, stage: Stage = 'senior'): AppState {
   const wrongs = data.wrongs.filter((w) => stageOfKp(w.kpId) === stage)
   const attempts = data.attempts.filter((a) => stageOfKp(a.kpId) === stage)
@@ -216,6 +216,8 @@ export function computeAllSubjectStats(data: AppState, stage: Stage = 'senior'):
     chinese: computeSubjectStat(data, 'chinese', stage),
     english: computeSubjectStat(data, 'english', stage),
     physics: computeSubjectStat(data, 'physics', stage),
+    chemistry: computeSubjectStat(data, 'chemistry', stage),
+    biology: computeSubjectStat(data, 'biology', stage),
   }
 }
 
@@ -390,7 +392,7 @@ export function getBadges(data: AppState): Badge[] {
     { id: 'mastered1', name: '攻克一题', description: '把 1 道错题练到“已掌握”', earned: mastered >= 1, icon: 'target' },
     { id: 'run5', name: '五连对', description: '连续 5 道题一次答对', earned: maxRun >= 5, icon: 'star' },
     { id: 'accuracy', name: '稳稳的', description: '累计 8 道题以上，一次答对率不低于 80%', earned: firsts.length >= 8 && accuracy >= 80, icon: 'check' },
-    { id: 'allSubjects', name: '四科齐飞', description: '数学、语文、英语、物理都完成过练习', earned: subjectSet.size >= 4, icon: 'layers' },
+    { id: 'allSubjects', name: '六科齐飞', description: '数、语、英、物、化、生都完成过练习', earned: subjectSet.size >= 6, icon: 'layers' },
     { id: 'clearmaster', name: '错题清零', description: '错题本里没有“待复习”的题', earned: data.wrongs.length > 0 && pending === 0, icon: 'trophy' },
   ]
 }

@@ -219,7 +219,7 @@ function ResultView({
               {config.mode === 'review'
                 ? '综合复习 · 多考点'
                 : config.mode === 'practice' && config.subject === 'mixed'
-                  ? '四科综合 · 自主组卷'
+                  ? '六科综合 · 自主组卷'
                   : `${config.subject === 'mixed' ? '综合' : SUBJECTS[config.subject].name} · ${config.quizSpec ? '多考点小测' : getKpLabel(config.kpId)}`}
             </span>
           </div>
@@ -880,7 +880,7 @@ export default function PracticeSession({ config, onExit, onRestart, onNavigate 
                       />
                       {q.unit && <span className="unit-box">{q.unit}</span>}
                     </div>
-                    {(q.subject === 'math' || q.subject === 'physics') && (
+                    {(q.subject === 'math' || q.subject === 'physics' || q.subject === 'chemistry' || q.subject === 'biology') && (
                       <SymbolBar
                         subject={q.subject}
                         onInsert={(sym) => insertSymbolAtCursor(answerInputRef.current, input, sym, setInput)}

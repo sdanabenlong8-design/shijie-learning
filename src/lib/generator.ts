@@ -3,6 +3,7 @@ import { BANK_MAP, KP_MAP } from '../data/curriculum'
 import { draftToQuestion } from '../data/curriculum'
 import { formatNumber, gcdNumber, pickOne, randInt, shuffle } from './mathHelpers'
 import { SENIOR_PHYSICS_GENERATORS } from './physics-generators'
+import { SENIOR_SCI_GENERATORS } from './sci-generators'
 
 type Generator = () => QuestionDraft
 
@@ -2112,6 +2113,7 @@ const GENERATORS: Record<string, Generator[]> = {
   'seng-reading': sengReadingGens,
   'seng-writing': sengWritingGens,
   ...SENIOR_PHYSICS_GENERATORS,
+  ...SENIOR_SCI_GENERATORS,
 }
 
 export function recommendedCount(kpId: string): number {

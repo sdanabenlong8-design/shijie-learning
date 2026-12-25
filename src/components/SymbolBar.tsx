@@ -2,7 +2,9 @@ import type { SubjectId } from '../types'
 
 const MATH_SYMBOLS = ['²', '³', '√', 'π', '∈', '∅', '≤', '≥', '≠', '±', '×', '÷', '∞', '°']
 const PHYSICS_SYMBOLS = ['²', '³', '√', 'π', 'θ', 'Δ', 'Ω', 'μ', 'λ', '°', '±', '×', '÷', '₀']
-const ALL_SYMBOLS = ['²', '³', '√', 'π', 'θ', 'Δ', 'Ω', '°', '∈', '∅', '≤', '≥', '≠', '±', '×', '÷']
+const CHEMISTRY_SYMBOLS = ['→', '⇌', '↑', '↓', '⁺', '⁻', '₂', '₃', '₄', '·', 'Δ', '℃', '＝', '±']
+const BIOLOGY_SYMBOLS = ['×', '→', '♀', '♂', '₁', '₂', '⁺', '⁻', '％', '～', '：', '≤', '≥']
+const ALL_SYMBOLS = ['²', '³', '√', 'π', 'θ', 'Δ', 'Ω', '°', '→', '⇌', '↑', '↓', '⁺', '⁻', '≤', '≥', '±', '×', '÷']
 
 /** 在输入框/文本域当前光标处插入符号，并恢复光标位置 */
 export function insertSymbolAtCursor(
@@ -39,7 +41,16 @@ export default function SymbolBar({
   onInsert: (symbol: string) => void
   compact?: boolean
 }) {
-  const symbols = subject === 'physics' ? PHYSICS_SYMBOLS : subject === 'math' ? MATH_SYMBOLS : ALL_SYMBOLS
+  const symbols =
+    subject === 'physics'
+      ? PHYSICS_SYMBOLS
+      : subject === 'math'
+        ? MATH_SYMBOLS
+        : subject === 'chemistry'
+          ? CHEMISTRY_SYMBOLS
+          : subject === 'biology'
+            ? BIOLOGY_SYMBOLS
+            : ALL_SYMBOLS
   return (
     <div className={`symbol-bar ${compact ? 'is-compact' : ''}`} role="toolbar" aria-label="常用符号快捷输入">
       <span className="symbol-bar-label">符号</span>

@@ -7,6 +7,16 @@ import { normalizeAnswer, uid } from './utils'
 export function detectSubject(text: string): SubjectId {
   const zh = (text.match(/[\u4e00-\u9fa5]/g) || []).length
   const en = (text.match(/[A-Za-z]{2,}/g) || []).length
+  const chemistrySignals = (
+    text.match(
+      /物质的量|摩尔|阿伏伽德罗|标准状况|标况|氧化还原|化合价|氧化剂|还原剂|离子方程式|电子转移|周期律|周期表|原子半径|金属性|非金属性|离子键|共价键|氢键|化学平衡|反应速率|平衡常数|勒夏特列|原电池|电解池|阳极|阴极|官能团|羟基|羧基|酯基|酯化|乙醇|乙酸|乙烯|苯环|mol\/L|L\/mol|Nₐ|NA|NaOH|NaCl|HCl|H₂SO₄|CO₂|SO₂|NH₃|CH₄|CaCO₃|Na₂O₂|KMnO₄|NaHCO₃/g,
+    ) || []
+  ).length
+  const biologySignals = (
+    text.match(
+      /细胞器|核糖体|线粒体|叶绿体|高尔基体|溶酶体|跨膜运输|自由扩散|协助扩散|主动运输|胞吞|胞吐|质壁分离|ATP|活化能|光合作用|细胞呼吸|有氧呼吸|无氧呼吸|光反应|暗反应|净光合|总光合|有丝分裂|减数分裂|染色体|染色单体|同源染色体|四分体|着丝粒|联会|孟德尔|分离定律|自由组合|杂合子|纯合子|伴X|红绿色盲|系谱图|神经元|突触|神经递质|动作电位|静息电位|激素|反馈调节|体液免疫|细胞免疫|浆细胞|生态系统|食物链|营养级|能量流动|同化量|传递效率/g,
+    ) || []
+  ).length
   const physicsSignals = (
     text.match(
       /加速度|匀变速|自由落体|位移|平均速度|瞬时速度|初速度|末速度|v-t|x-t|受力|合力|分力|弹力|静摩擦|滑动摩擦|动摩擦|摩擦力|重力|牛顿|超重|失重|平抛|圆周运动|向心力|向心加速度|万有引力|轨道半径|第一宇宙速度|线速度|角速度|做功|功率|动能|重力势能|弹性势能|机械能|动能定理|动量|冲量|碰撞|反冲|电场强度|电势|电势差|电场力|库仑|点电荷|电容|平行板|匀强电场|电动势|内阻|路端电压|闭合电路|焦耳|伏安|分压|限流|磁感应强度|安培力|洛伦兹力|匀强磁场|磁通量|法拉第|感应电动势|感应电流|楞次|变压器|打点计时器|多用电表|欧姆表|游标卡尺|螺旋测微器|光电效应|遏止电压|逸出功|理想气体|等温|等压|等容|折射率|全反射|m\/s²|m\/s|kg·m|J\/C|N\/C|Wb|Hz|Ω/g,
@@ -18,6 +28,8 @@ export function detectSubject(text: string): SubjectId {
     ) || []
   ).length
 
+  if (biologySignals >= 1 && zh >= 2) return 'biology'
+  if (chemistrySignals >= 1 && (zh >= 2 || /mol|NaCl|HCl|SO₂|CO₂|NH₃/.test(text))) return 'chemistry'
   if (physicsSignals >= 1 && (zh >= 2 || /m\/s|Ω|Wb|N\/C|Hz/.test(text))) {
     // 排除纯数学里偶发的“速度/距离/功率”等弱词：已有强物理信号直接判为物理
     return 'physics'
@@ -132,6 +144,24 @@ export function suggestKp(subject: SubjectId, rawText: string, _stage: Stage = '
     return /\([a-z]+\)|_{2,}/.test(text) ? 'seng-grammarfill' : 'seng-reading'
   }
 
+  if (subject === 'chemistry') {
+    if (has(/原电池|电解池|正极|负极|阳极|阴极|官能团|羟基|羧基|酯基|酯化|乙醇|乙酸|乙烯|苯环|溴水/)) return 'schem-electro'
+    if (has(/化学平衡|反应速率|平衡常数|勒夏特列|转化率|催化剂|正逆反应/)) return 'schem-equilibrium'
+    if (has(/周期律|周期表|原子半径|离子半径|金属性|非金属性|离子键|共价键|氢键|最外层|次外层/)) return 'schem-periodic'
+    if (has(/氧化还原|化合价|氧化剂|还原剂|离子方程式|电子转移|歧化|双线桥/)) return 'schem-redox'
+    if (has(/物质的量|摩尔|阿伏伽德罗|标准状况|标况|稀释|定容|容量瓶|mol/)) return 'schem-mole'
+    return 'schem-mole'
+  }
+
+  if (subject === 'biology') {
+    if (has(/神经元|突触|神经递质|静息电位|动作电位|神经调节|体液调节|激素|胰岛素|胰高血糖素|血糖|稳态|内环境|反馈调节|拮抗|免疫|浆细胞|抗体|生态系统|食物链|营养级|能量流动|同化量|传递效率/)) return 'sbio-regulation'
+    if (has(/孟德尔|分离定律|自由组合|杂合子|纯合子|伴x|红绿色盲|系谱图|自交|测交|9\s*:\s*3\s*:\s*3\s*:\s*1/)) return 'sbio-genetics'
+    if (has(/有丝分裂|减数分裂|染色体|染色单体|同源染色体|四分体|着丝粒|联会|次级精母|初级精母/)) return 'sbio-division'
+    if (has(/光合作用|细胞呼吸|有氧呼吸|无氧呼吸|光反应|暗反应|净光合|总光合|c₃|c₅|c3|c5|乳酸/)) return 'sbio-metabolism'
+    if (has(/细胞器|核糖体|线粒体|叶绿体|高尔基体|溶酶体|跨膜|自由扩散|协助扩散|主动运输|胞吞|胞吐|质壁分离|酶|atp/)) return 'sbio-cell'
+    return 'sbio-cell'
+  }
+
   return kps[0]?.id ?? KNOWLEDGE_POINTS[0].id
 }
 
@@ -140,10 +170,14 @@ const SUBJECT_NAME_MAP: Record<string, SubjectId> = {
   语文: 'chinese',
   英语: 'english',
   物理: 'physics',
+  化学: 'chemistry',
+  生物: 'biology',
   english: 'english',
   math: 'math',
   chinese: 'chinese',
   physics: 'physics',
+  chemistry: 'chemistry',
+  biology: 'biology',
 }
 
 export function subjectFromName(name: string): SubjectId | null {
@@ -259,7 +293,7 @@ export function parseWrongBlock(block: string, _index: number, _stage: Stage = '
 
   const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean)
   for (const line of lines) {
-    const prefix = /^【(数学|语文|英语|物理|English|Math|Chinese|Physics)】\s*(.*)$/i.exec(line)
+    const prefix = /^【(数学|语文|英语|物理|化学|生物|English|Math|Chinese|Physics|Chemistry|Biology)】\s*(.*)$/i.exec(line)
     if (prefix) {
       subject = subjectFromName(prefix[1]) ?? subject
       sawLabel = true

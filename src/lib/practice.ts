@@ -115,7 +115,7 @@ export function buildCustomQuizConfig(_data: AppState, opts: CustomQuizOptions):
   const targetCount = Math.max(1, Math.min(30, opts.count || 10))
   const poolKps = (() => {
     if (opts.subject !== 'all') return shuffle(getSubjectKpsInOrder(opts.subject, 'senior'))
-    // 四科综合时按学科轮询交错排布，保证任意题量都能均衡覆盖数/语/英/物
+    // 六科综合时按学科轮询交错排布，保证任意题量都能均衡覆盖数/语/英/物/化/生
     const buckets = SUBJECT_ORDER.map((id) => shuffle(getSubjectKpsInOrder(id, 'senior')))
     const maxLen = Math.max(...buckets.map((b) => b.length))
     const interleaved = []
@@ -152,7 +152,7 @@ export function buildCustomQuizConfig(_data: AppState, opts: CustomQuizOptions):
     }
   }
 
-  const label = opts.subject === 'all' ? '四科综合' : `高中${SUBJECTS[opts.subject].name}`
+  const label = opts.subject === 'all' ? '六科综合' : `高中${SUBJECTS[opts.subject].name}`
   const timeSuffix = opts.timeLimitMin > 0 ? ` · ${opts.timeLimitMin} 分钟` : ''
   return {
     mode: 'practice',

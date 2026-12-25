@@ -26,7 +26,7 @@ export type NewWrongInput = Pick<
   Partial<Pick<WrongQuestion, 'options' | 'passage' | 'analysis' | 'reflection' | 'tags' | 'source' | 'imageDataUrl'>>
 
 interface AppContextValue {
-  /** 当前高中四科学习数据 */
+  /** 当前高中六科学习数据 */
   data: AppState
   /** 当前学段（固定为高中） */
   stage: Stage
@@ -64,7 +64,7 @@ function normalizeProfile(profile?: Partial<Profile>): Profile {
   return { childName, grade, stage: 'senior' }
 }
 
-/** 过滤已移除的小学考点数据，保留所有有效高中四科记录 */
+/** 过滤已移除的小学考点数据，保留所有有效高中六科记录 */
 function migrateToSenior(parsed: {
   profile?: Partial<Profile>
   wrongs: WrongQuestion[]
@@ -80,7 +80,7 @@ function migrateToSenior(parsed: {
     attempts.length !== parsed.attempts.length ||
     sessions.length !== parsed.sessions.length
   const profile = normalizeProfile(parsed.profile)
-  // 若旧存档里全是已移除的小学示例数据，平滑切到高中四科示例并保留昵称
+  // 若旧存档里全是已移除的小学示例数据，平滑切到高中六科示例并保留昵称
   if (hadLegacy && !wrongs.length && !attempts.length && parsed.wrongs.length > 0) {
     const seed = createSeedState()
     return { ...seed, profile }
@@ -303,7 +303,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetSeed = useCallback(() => {
     setData(createSeedState())
-    setToast({ id: uid('toast'), message: '已恢复为“小树 · 高一”四科示例学习档案。', tone: 'info' })
+    setToast({ id: uid('toast'), message: '已恢复为“小树 · 高一”六科示例学习档案。', tone: 'info' })
   }, [])
 
   const clearAll = useCallback(() => {

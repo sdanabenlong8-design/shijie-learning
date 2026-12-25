@@ -164,6 +164,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       const detected = detectSubject(trimmed)
       const confident =
         detected === 'physics' ||
+        detected === 'chemistry' ||
+        detected === 'biology' ||
         (detected === 'math' && trimmed.length >= 5) ||
         (detected === 'english' && (trimmed.match(/[A-Za-z]{2,}/g) || []).length >= 3) ||
         (detected === 'chinese' && trimmed.length >= 10)
@@ -329,8 +331,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       <div className="import-stage-note">
         <MapPin size={14} />
         <span>
-          当前适用：<strong>{stageLabel(stage)}四科</strong> · {REGION.label} · {REGION.examMode}
-          <small>智能匹配与考点下拉覆盖高中数学、语文、英语、物理四科；{REGION.examPaper}。</small>
+          当前适用：<strong>{stageLabel(stage)}六科</strong> · {REGION.label} · {REGION.examMode}
+          <small>智能匹配与考点下拉覆盖高中数学、语文、英语、物理、化学、生物六科；{REGION.examPaper}。</small>
         </span>
       </div>
 
@@ -433,7 +435,7 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
                 onChange={(event) => handleStemChange(event.target.value)}
                 placeholder="例如：一物体从静止开始做匀加速直线运动，a＝2 m/s²，3 s 后的位移为多少？"
               />
-              {(subject === 'math' || subject === 'physics') && (
+              {(subject === 'math' || subject === 'physics' || subject === 'chemistry' || subject === 'biology') && (
                 <SymbolBar
                   compact
                   subject={subject}

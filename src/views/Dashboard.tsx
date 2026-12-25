@@ -144,7 +144,7 @@ export default function Dashboard({
             <p>把最近做错的题录进来，拾阶会帮您找出薄弱板块，生成同类题，并在孩子卡住时一步一步引导思路。</p>
             <p className="stage-region-note">
               <MapPin size={14} />
-              高中四科 · {REGION.label} · {REGION.examMode}（{REGION.examPaper}）
+              高中六科 · {REGION.label} · {REGION.examMode}（{REGION.examPaper}）
             </p>
             <div className="empty-hero-actions">
               <button type="button" className="btn btn-primary btn-lg" onClick={onOpenImport}><Plus size={18} /> 导入第一道错题</button>
@@ -181,7 +181,7 @@ export default function Dashboard({
     <div className="page dashboard-page">
       <section className="hero card">
         <div className="hero-copy">
-          <span className="eyebrow light"><Sparkles size={14} /> {todayLabel} · 高中四科 · {REGION.label}</span>
+          <span className="eyebrow light"><Sparkles size={14} /> {todayLabel} · 高中六科 · {REGION.label}</span>
           <h1>
             {greeting()}，{profile.childName}家长
             <br />
@@ -256,7 +256,7 @@ export default function Dashboard({
           <span className="quick-tool-icon purple"><Layers size={20} /></span>
           <span className="quick-tool-text">
             <strong>闪卡速记</strong>
-            <small>35 个考点口诀、公式与易错点翻转背诵</small>
+            <small>45 个考点口诀、公式与易错点翻转背诵</small>
           </span>
           <ChevronRight size={17} className="quick-tool-arrow" />
         </button>
@@ -347,7 +347,7 @@ export default function Dashboard({
             <div className="section-head">
               <div>
                 <span className="eyebrow">学科掌握度</span>
-                <h2>四科一眼看清，先补最短的那块板</h2>
+                <h2>六科一眼看清，先补最短的那块板</h2>
               </div>
             </div>
             <div className="subject-cards">

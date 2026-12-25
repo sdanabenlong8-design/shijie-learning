@@ -1,4 +1,4 @@
-export type SubjectId = 'math' | 'chinese' | 'english' | 'physics'
+export type SubjectId = 'math' | 'chinese' | 'english' | 'physics' | 'chemistry' | 'biology'
 
 /** 学段：当前专注高中（保留字段兼容旧版备份） */
 export type Stage = 'senior'

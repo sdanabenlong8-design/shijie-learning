@@ -116,13 +116,13 @@ try {
   log('PWA manifest linked and service worker active', manifestHref.includes('manifest.json') && swState === 'active', `manifest=${manifestHref.slice(0, 60)} sw=${swState}`)
   log('first screen loads no PDF/OCR heavy assets', heavyRequests.length === 0, `requests=${heavyRequests.length}`)
 
-  // 1. Dashboard (Senior 4 subjects)
+  // 1. Dashboard (Senior 6 subjects: math, chinese, english, physics, chemistry, biology)
   const bodyText = await page.locator('body').innerText()
   const subjCards = await page.locator('.subject-card').count()
   const hasStageSwitcher = await page.locator('.side-stage .seg-btn').count()
-  log('dashboard renders senior 4 subjects', bodyText.includes('拾阶') && bodyText.includes('今日学习路线') && bodyText.includes('物理') && bodyText.includes('江苏 · 南京') && subjCards === 4 && hasStageSwitcher === 0, `cards=${subjCards} stageSwitcher=${hasStageSwitcher} text=${bodyText.length}`)
+  log('dashboard renders senior 6 subjects', bodyText.includes('拾阶') && bodyText.includes('今日学习路线') && bodyText.includes('物理') && bodyText.includes('化学') && bodyText.includes('生物') && bodyText.includes('江苏 · 南京') && subjCards === 6 && hasStageSwitcher === 0, `cards=${subjCards} stageSwitcher=${hasStageSwitcher} text=${bodyText.length}`)
   const s0 = await state(page)
-  log('seed state loaded', !!s0 && s0.wrongs.length === 14 && s0.profile.stage === 'senior' && s0.wrongs.some((w) => w.subject === 'physics'), `wrongs=${s0?.wrongs?.length} attempts=${s0?.attempts?.length} sessions=${s0?.sessions?.length} stage=${s0?.profile?.stage}`)
+  log('seed state loaded', !!s0 && s0.wrongs.length === 18 && s0.attempts.length === 31 && s0.profile.stage === 'senior' && s0.wrongs.some((w) => w.subject === 'physics') && s0.wrongs.some((w) => w.subject === 'chemistry') && s0.wrongs.some((w) => w.subject === 'biology'), `wrongs=${s0?.wrongs?.length} attempts=${s0?.attempts?.length} sessions=${s0?.sessions?.length} stage=${s0?.profile?.stage}`)
   await page.screenshot({ path: path.join(shots, '01-dashboard.png'), fullPage: true })
 
   // 2. Wrong book
@@ -208,7 +208,7 @@ try {
   await page.waitForTimeout(600)
   const s1 = await state(page)
   const newW = s1.wrongs.find((w) => w.stem.includes('汽车以 15 m/s 刹车'))
-  log('single import saved with custom tag', s1.wrongs.length === 15 && !!newW?.tags?.includes('模考练'), `wrongs=${s1.wrongs.length} tags=${newW?.tags?.join(',')}`)
+  log('single import saved with custom tag', s1.wrongs.length === 19 && !!newW?.tags?.includes('模考练'), `wrongs=${s1.wrongs.length} tags=${newW?.tags?.join(',')}`)
   await page.screenshot({ path: path.join(shots, '05-after-single-import.png') })
 
   // 5. Import batch (4-subject example)
@@ -249,13 +249,13 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
-  // 6. Insights (4 subjects including physics)
+  // 6. Insights (6 subjects including physics, chemistry, biology)
   await page.locator('.side-nav-item', { hasText: '学情分析' }).click()
   await page.waitForTimeout(500)
   const insText = await page.locator('.app-content').innerText()
-  log('insights renders', insText.includes('板块掌握地图') && insText.includes('考点诊断') && insText.includes('物理'), insText.slice(0, 60).replace(/\n/g, ' / '))
+  log('insights renders', insText.includes('板块掌握地图') && insText.includes('考点诊断') && insText.includes('物理') && insText.includes('化学') && insText.includes('生物'), insText.slice(0, 60).replace(/\n/g, ' / '))
   await page.screenshot({ path: path.join(shots, '08-insights.png'), fullPage: true })
-  // switch to chinese, english, physics
+  // switch to chinese, english, physics, chemistry, biology
   for (const name of ['语文', '英语']) {
     const tab = page.locator('.app-content').getByRole('tab', { name: new RegExp(name) }).first()
     await tab.click().catch(() => {})
@@ -265,8 +265,18 @@ try {
   await page.locator('.app-content').getByRole('tab', { name: /物理/ }).first().click()
   await page.waitForTimeout(400)
   const insPhyText = await page.locator('.app-content').innerText()
-  log('insights physics tab renders', insPhyText.includes('运动与力学') && insPhyText.includes('物理由江苏省自主命题'), insPhyText.slice(0, 70).replace(/\n/g, ' / '))
+  log('insights physics tab renders', insPhyText.includes('运动与力学') && insPhyText.includes('物化生由江苏省自主命题'), insPhyText.slice(0, 70).replace(/\n/g, ' / '))
   await page.screenshot({ path: path.join(shots, '09b-insights-physics.png'), fullPage: true })
+  await page.locator('.app-content').getByRole('tab', { name: /化学/ }).first().click()
+  await page.waitForTimeout(350)
+  const insChemText = await page.locator('.app-content').innerText()
+  log('insights chemistry tab renders', insChemText.includes('物质与计量') && insChemText.includes('氧化还原反应与离子方程式') && insChemText.includes('化学一次答对率变化'), insChemText.slice(0, 70).replace(/\n/g, ' / '))
+  await page.screenshot({ path: path.join(shots, '09c-insights-chemistry.png'), fullPage: true })
+  await page.locator('.app-content').getByRole('tab', { name: /生物/ }).first().click()
+  await page.waitForTimeout(350)
+  const insBioText = await page.locator('.app-content').innerText()
+  log('insights biology tab renders', insBioText.includes('遗传与进化') && insBioText.includes('孟德尔遗传定律与伴性遗传') && insBioText.includes('生物一次答对率变化'), insBioText.slice(0, 70).replace(/\n/g, ' / '))
+  await page.screenshot({ path: path.join(shots, '09d-insights-biology.png'), fullPage: true })
 
   // 7. Lessons
   await page.locator('.side-nav-item', { hasText: '专项突破' }).click()
@@ -633,12 +643,18 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(shots, '19-profile.png') })
   const profText = await page.locator('.modal').innerText()
-  log('profile modal shows local data notice and no stage toggle', profText.includes('本地离线版') && profText.includes('清空全部学习数据') && profText.includes('物理四科共 35 个核心考点') && !profText.includes('小学（三年级'), '')
+  log('profile modal shows local data notice and no stage toggle', profText.includes('本地离线版') && profText.includes('清空全部学习数据') && profText.includes('六科共 45 个核心考点') && !profText.includes('小学（三年级'), '')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
   // 10b. Verify physics lesson candidate & senior textbook label
-  const isSeniorKp = (kpId) => kpId.startsWith('smath-') || kpId.startsWith('schn-') || kpId.startsWith('seng-') || kpId.startsWith('sphy-')
+  const isSeniorKp = (kpId) =>
+    kpId.startsWith('smath-') ||
+    kpId.startsWith('schn-') ||
+    kpId.startsWith('seng-') ||
+    kpId.startsWith('sphy-') ||
+    kpId.startsWith('schem-') ||
+    kpId.startsWith('sbio-')
   await page.locator('.side-nav-item', { hasText: '专项突破' }).click()
   await page.waitForTimeout(500)
   const phyCand = page.locator('.candidate-item', { hasText: /匀变速|静电场|动量|受力分析/ }).first()

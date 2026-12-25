@@ -4,6 +4,8 @@ import { SENIOR_CHINESE_BUNDLES } from './senior-chinese'
 import { SENIOR_ENGLISH_BUNDLES } from './senior-english'
 import { SENIOR_PHYSICS_MECH_BUNDLES } from './senior-physics'
 import { SENIOR_PHYSICS_EM_BUNDLES } from './senior-physics-em'
+import { SENIOR_CHEMISTRY_BUNDLES } from './senior-chemistry'
+import { SENIOR_BIOLOGY_BUNDLES } from './senior-biology'
 import { SENIOR_EXTRA_BANK } from './senior-extra'
 import { SUBJECT_ORDER, modulesOfStage } from './subjects'
 
@@ -18,6 +20,8 @@ export const BUNDLES: KpBundle[] = [
   ...SENIOR_ENGLISH_BUNDLES,
   ...SENIOR_PHYSICS_MECH_BUNDLES,
   ...SENIOR_PHYSICS_EM_BUNDLES,
+  ...SENIOR_CHEMISTRY_BUNDLES,
+  ...SENIOR_BIOLOGY_BUNDLES,
 ].map(withStage)
 
 export const KNOWLEDGE_POINTS: KnowledgePoint[] = BUNDLES.map((bundle) => bundle.kp)

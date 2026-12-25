@@ -83,7 +83,7 @@ export default function CustomQuizModal({
               className={`filter-pill ${subject === 'all' ? 'is-active' : ''}`}
               onClick={() => setSubject('all')}
             >
-              四科综合
+              六科综合
             </button>
             {SUBJECT_ORDER.map((id) => (
               <button
@@ -155,7 +155,7 @@ export default function CustomQuizModal({
         <div className="quiz-summary-bar">
           <Sparkles size={15} />
           <span>
-            已选：<strong>{subject === 'all' ? '四科综合' : `高中${SUBJECTS[subject].name}`}</strong> · {count} 题 ·{' '}
+            已选：<strong>{subject === 'all' ? '六科综合' : `高中${SUBJECTS[subject].name}`}</strong> · {count} 题 ·{' '}
             {DIFFICULTY_OPTIONS.find((d) => d.value === difficulty)?.label} ·{' '}
             {timeLimitMin > 0 ? `限时 ${timeLimitMin} 分钟` : '不限时'}
             <small>{paceText}</small>

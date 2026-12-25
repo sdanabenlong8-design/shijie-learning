@@ -16,13 +16,20 @@ let failures = 0
 const fail = (msg: string) => { failures++; console.log('FAIL | ' + msg) }
 const ok = (msg: string) => console.log('ok   | ' + msg)
 
-// 1. Curriculum integrity (Senior 4 subjects: math 10, chinese 7, english 8, physics 10 = 35)
+// 1. Curriculum integrity (Senior 6 subjects: math 10, chinese 7, english 8, physics 10, chemistry 5, biology 5 = 45)
 const seniorCount = BUNDLES.filter((b) => b.kp.stage === 'senior').length
-if (seniorCount !== 35) fail(`expected 35 senior kps, got ${seniorCount}`)
+if (seniorCount !== 45) fail(`expected 45 senior kps, got ${seniorCount}`)
 if (getStageKpCount('senior') !== seniorCount) fail('stage kp count mismatch')
 if (new Set(KNOWLEDGE_POINTS.map((k) => k.id)).size !== KNOWLEDGE_POINTS.length) fail('duplicate kp ids')
 const bySubject = Object.fromEntries(SUBJECT_ORDER.map((s) => [s, KNOWLEDGE_POINTS.filter((k) => k.subject === s).length]))
-if (bySubject.math !== 10 || bySubject.chinese !== 7 || bySubject.english !== 8 || bySubject.physics !== 10) {
+if (
+  bySubject.math !== 10 ||
+  bySubject.chinese !== 7 ||
+  bySubject.english !== 8 ||
+  bySubject.physics !== 10 ||
+  bySubject.chemistry !== 5 ||
+  bySubject.biology !== 5
+) {
   fail(`unexpected subject counts: ${JSON.stringify(bySubject)}`)
 }
 for (const kp of KNOWLEDGE_POINTS) {
@@ -35,7 +42,7 @@ for (const kp of KNOWLEDGE_POINTS) {
   if (!modulesOfStage(kp.subject, 'senior').includes(kp.module)) fail(`${kp.id} module ${kp.module} not in module list`)
   if (stageOfKp(kp.id) !== 'senior') fail(`${kp.id} stageOfKp mismatch`)
 }
-ok(`curriculum integrity checked (${seniorCount} kps: math ${bySubject.math}, chinese ${bySubject.chinese}, english ${bySubject.english}, physics ${bySubject.physics})`)
+ok(`curriculum integrity checked (${seniorCount} kps: math ${bySubject.math}, chinese ${bySubject.chinese}, english ${bySubject.english}, physics ${bySubject.physics}, chemistry ${bySubject.chemistry}, biology ${bySubject.biology})`)
 
 // 2. Bank questions: answers grade as correct, hints/steps present
 let bankCount = 0
@@ -63,7 +70,7 @@ for (const kp of KNOWLEDGE_POINTS) {
 }
 ok(`bank questions checked: ${bankCount}`)
 
-// 3. Generated questions (all 35 KPs including 10 physics KPs)
+// 3. Generated questions (all 45 KPs including physics, chemistry, biology)
 let genCount = 0
 for (const kp of KNOWLEDGE_POINTS) {
   const rec = recommendedCount(kp.id)
@@ -119,9 +126,10 @@ for (const p of parsed) {
 if (!parsed.some((p) => p.subject === 'physics')) fail('batch example missing physics item')
 ok(`batch example parsed ${parsed.length} items`)
 
-// 5. Analytics & seed (4 subjects)
+// 5. Analytics & seed (6 subjects)
 const seed = createSeedState()
-if (seed.wrongs.length !== 14) fail(`seed wrongs expected 14, got ${seed.wrongs.length}`)
+if (seed.wrongs.length !== 18) fail(`seed wrongs expected 18, got ${seed.wrongs.length}`)
+if (seed.attempts.length !== 31) fail(`seed attempts expected 31, got ${seed.attempts.length}`)
 for (const w of seed.wrongs) {
   if (!Boolean(KP_MAP[w.kpId])) fail(`seed wrong ${w.id} bad kpId ${w.kpId}`)
   if (KP_MAP[w.kpId]!.subject !== w.subject) fail(`seed wrong ${w.id} subject mismatch`)
@@ -147,7 +155,7 @@ const lvl = getLevelInfo(getXp(seed))
 console.log(`      seed xp=${getXp(seed)} ${lvl.name} progress=${lvl.progress}%`)
 const badges = getBadges(seed)
 const allSubBadge = badges.find((b) => b.id === 'allSubjects')
-if (!allSubBadge?.earned) fail('seed should earn allSubjects badge with 4 subjects practiced')
+if (!allSubBadge?.earned) fail('seed should earn allSubjects badge with 6 subjects practiced')
 console.log(`      seed badges earned=${badges.filter((b) => b.earned).length}/${badges.length}`)
 const upcoming = getUpcomingReviews(seed.wrongs)
 console.log(`      upcoming due=${upcoming.due.length} tomorrow=${upcoming.tomorrow.length} later=${upcoming.later.length} mastered=${upcoming.mastered.length}`)
@@ -162,7 +170,7 @@ else {
 const singlePhy = buildSingleKpConfig(empty, 'sphy-force', 'lesson')
 if (!singlePhy.questions?.length) fail('physics lesson config empty')
 
-// 5b. Senior 4-subject matcher checks
+// 5b. Senior 6-subject matcher checks
 const seniorCases: [string, string, string][] = [
   ['math', '已知集合 A＝{1,2}，B＝{2,3}，求 A∩B 以及充分必要条件', 'smath-set'],
   ['math', '求函数 f(x)＝x³－3x 的导数与单调区间、极值', 'smath-deriv'],
@@ -187,13 +195,23 @@ const seniorCases: [string, string, string][] = [
   ['physics', '闭合电路欧姆定律求电源电动势与路端电压', 'sphy-circuit'],
   ['physics', '导体棒垂直切割磁感线求感应电动势与变压器', 'sphy-em'],
   ['physics', '打点计时器纸带逐差法与伏安法测电阻外接法', 'sphy-exp'],
+  ['chemistry', '标准状况下 11.2 L CO₂ 的物质的量与阿伏加德罗常数 NA 计算', 'schem-mole'],
+  ['chemistry', '配平该氧化还原反应方程式，指出还原剂与转移电子数', 'schem-redox'],
+  ['chemistry', '短周期元素在元素周期表中原子半径与金属性比较', 'schem-periodic'],
+  ['chemistry', '可逆反应达到化学平衡后，增大压强平衡常数与转化率变化', 'schem-equilibrium'],
+  ['chemistry', '锌铜原电池负极电极反应式与电解池阳极放电顺序', 'schem-electro'],
+  ['biology', '比较蓝细菌（原核细胞）与洋葱表皮细胞在核糖体和细胞壁上的区别', 'sbio-cell'],
+  ['biology', '探究光合作用光反应与暗反应中净光合速率与细胞呼吸速率', 'sbio-metabolism'],
+  ['biology', '观察有丝分裂后期与减数第一次分裂同源染色体分离', 'sbio-division'],
+  ['biology', '根据遗传系谱图与孟德尔分离定律计算患病概率和自由组合比例', 'sbio-genetics'],
+  ['biology', '人体血糖调节中胰岛素与胰高血糖素的拮抗及神经体液调节', 'sbio-regulation'],
 ]
 for (const [subject, text, expected] of seniorCases) {
-  const got = suggestKp(subject as 'math' | 'chinese' | 'english' | 'physics', text, 'senior')
+  const got = suggestKp(subject as 'math' | 'chinese' | 'english' | 'physics' | 'chemistry' | 'biology', text, 'senior')
   if (got !== expected) fail(`senior matcher [${subject}] "${text.slice(0, 16)}" → ${got}, expected ${expected}`)
 }
 const seniorKps = getAllKpsInOrder('senior')
-if (seniorKps.length !== 35) fail(`getAllKpsInOrder('senior') = ${seniorKps.length}`)
+if (seniorKps.length !== 45) fail(`getAllKpsInOrder('senior') = ${seniorKps.length}`)
 for (const kp of seniorKps) {
   const cfg = buildSingleKpConfig(empty, kp.id, 'lesson')
   if (!cfg.questions || cfg.questions.length < 3) fail(`senior lesson config ${kp.id} only ${cfg.questions?.length} questions`)
@@ -219,7 +237,7 @@ else {
 const weekly = computeWeeklyReport(seed)
 if (weekly.attempts < 0 || (weekly.accuracy !== null && (weekly.accuracy < 0 || weekly.accuracy > 100))) fail('weekly accuracy out of range')
 if (!weekly.advice.length) fail('weekly advice empty')
-ok('senior 4-subject matcher / practice configs / weekly report checked')
+ok('senior 6-subject matcher / practice configs / weekly report checked')
 
 // 5c. File import text pipeline
 const cleanedCjk = cleanText('三 、 解 答题 (本 题 共 10 分 )')
@@ -244,9 +262,11 @@ if (detectSubject('已知集合A={x|xz -3x-4<0)，B={x|x>1)则AnB= ()') !== 'mat
 if (detectSubject('下列句子没有语病的一项是( )\nA.能否取得好成绩，关键在于努力。') !== 'chinese') fail('detectSubject misclassified chinese')
 if (detectSubject('一物体以 4 m/s 的初速度做匀加速直线运动，加速度 2 m/s²，求 3 s 后位移') !== 'physics') fail('detectSubject misclassified physics')
 if (detectSubject('电源电动势 12 V、内阻 2 Ω，外接电阻 4 Ω，求路端电压') !== 'physics') fail('detectSubject misclassified physics circuit')
+if (detectSubject('标准状况下 11.2 L NH₃ 的物质的量是多少？涉及氧化还原转移电子数') !== 'chemistry') fail('detectSubject misclassified chemistry')
+if (detectSubject('某二倍体生物减数分裂产生配子时同源染色体分离，符合孟德尔遗传定律') !== 'biology') fail('detectSubject misclassified biology')
 const plainBlocks = groupQuestionBlocks([{ text: '没有题号的一段文字，只有一道题。' }])
 if (plainBlocks.length !== 1) fail(`unnumbered text should be one block`)
-ok('file-import text pipeline checked (incl. physics detection)')
+ok('file-import text pipeline checked (incl. physics, chemistry, biology detection)')
 
 // 5d. Dedupe & reflection worksheet
 const sampleWrong = seed.wrongs[0]
@@ -283,7 +303,11 @@ if (mixedQuiz.mode !== 'practice' || mixedQuiz.subject !== 'mixed') fail(`mixedQ
 if ((mixedQuiz.questions?.length ?? 0) !== 10) fail(`mixedQuiz expected 10 questions, got ${mixedQuiz.questions?.length}`)
 if (mixedQuiz.timeLimitSec !== 900) fail(`mixedQuiz timeLimitSec wrong: ${mixedQuiz.timeLimitSec}`)
 const uniqueQuizSubjects = new Set((mixedQuiz.questions ?? []).map((q) => q.subject))
-if (uniqueQuizSubjects.size < 3) fail(`mixedQuiz should cover multiple subjects, got ${Array.from(uniqueQuizSubjects).join(',')}`)
+if (uniqueQuizSubjects.size < 5) fail(`mixedQuiz should cover at least 5 of 6 subjects, got ${Array.from(uniqueQuizSubjects).join(',')}`)
+const chemQuiz = buildCustomQuizConfig(seed, { subject: 'chemistry', count: 5, difficulty: 0, timeLimitMin: 10 })
+if (chemQuiz.subject !== 'chemistry' || chemQuiz.timeLimitSec !== 600 || !(chemQuiz.questions ?? []).every((q) => q.subject === 'chemistry')) fail('chemQuiz meta/questions wrong')
+const bioQuiz = buildCustomQuizConfig(seed, { subject: 'biology', count: 5, difficulty: 0, timeLimitMin: 10 })
+if (bioQuiz.subject !== 'biology' || bioQuiz.timeLimitSec !== 600 || !(bioQuiz.questions ?? []).every((q) => q.subject === 'biology')) fail('bioQuiz meta/questions wrong')
 const phyQuiz = buildCustomQuizConfig(seed, { subject: 'physics', count: 6, difficulty: 2, timeLimitMin: 0 })
 if (phyQuiz.subject !== 'physics' || phyQuiz.timeLimitSec !== undefined) fail('phyQuiz meta wrong')
 if ((phyQuiz.questions?.length ?? 0) !== 6) fail(`phyQuiz expected 6 questions, got ${phyQuiz.questions?.length}`)

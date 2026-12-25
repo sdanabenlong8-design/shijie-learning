@@ -174,11 +174,11 @@ function AppShell() {
 
         <div className="side-stage" title={`${REGION.examMode}，${REGION.examPaper}`}>
           <div className="side-stage-head">
-            <span>江苏高中 · 四科</span>
+            <span>江苏高中 · 六科</span>
             <small><MapPin size={12} /> {REGION.label}</small>
           </div>
           <p className="side-stage-hint">
-            {REGION.examMode} · 数语英物
+            物化生选科 · 数语英物化生
           </p>
         </div>
 
@@ -261,7 +261,7 @@ function AppShell() {
             <span className="topbar-sub">{meta.sub}</span>
           </div>
           <div className="topbar-right">
-            <span className="topbar-region" title={REGION.seniorNote}><MapPin size={14} /> {REGION.label} · 高中四科</span>
+            <span className="topbar-region" title={REGION.seniorNote}><MapPin size={14} /> {REGION.label} · 高中六科</span>
             <span className="topbar-date"><CalendarDays size={15} /> {formatDate(Date.now())}</span>
             <span className="topbar-local"><ShieldCheck size={15} /> 本地保存</span>
             <button type="button" className="profile-btn" onClick={() => setProfileOpen(true)}>
