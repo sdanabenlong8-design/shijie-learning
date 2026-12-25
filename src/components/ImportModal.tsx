@@ -23,6 +23,7 @@ import { findDuplicateWrong } from '../lib/dedupe'
 import { BATCH_EXAMPLE, detectSubject, parseBatchText, suggestKp, toChoiceLetter, type ParsedWrongDraft } from '../lib/matcher'
 import { compressImage, formatDate, formatFileSize, truncate } from '../lib/utils'
 import { useApp, type NewWrongInput } from '../state/AppContext'
+import BatchMetaBar, { PRESET_TAGS } from './BatchMetaBar'
 import FileImportPanel from './FileImportPanel'
 import SymbolBar, { insertSymbolAtCursor } from './SymbolBar'
 import { Modal, ReasonChip, SubjectBadge } from './ui'
@@ -102,6 +103,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set())
   const [overrides, setOverrides] = useState<Record<string, { subject?: SubjectId; kpId?: string }>>({})
   const [batchSubmitted, setBatchSubmitted] = useState(false)
+  const [batchSource, setBatchSource] = useState('')
+  const [batchTags, setBatchTags] = useState<string[]>([])
 
   const parsed = useMemo(() => parseBatchText(batchText, stage), [batchText, stage])
   const effectiveItems: ParsedWrongDraft[] = useMemo(
@@ -194,7 +197,6 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
     setErrorReasons((prev) => (prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]))
   }
 
-  const PRESET_TAGS = ['期中', '期末', '月考', '一模', '压轴题', '高频易错']
   const addTag = (raw: string) => {
     const clean = raw.trim().replace(/^#+/, '').slice(0, 12)
     if (!clean) return
@@ -291,7 +293,8 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
       correctAnswer: item.correctAnswer,
       errorReasons: item.errorReasons,
       difficulty: item.difficulty,
-      source: item.source || '批量导入',
+      source: batchSource.trim() || item.source || '批量导入',
+      tags: batchTags.length ? batchTags : undefined,
       analysis: item.analysis,
     }))
     const created = addWrongs(inputs)
@@ -730,6 +733,14 @@ export default function ImportModal({ onClose, editing, initial, onImported }: I
               )}
             </div>
           </div>
+
+          <BatchMetaBar
+            idPrefix="batch"
+            source={batchSource}
+            onSourceChange={setBatchSource}
+            tags={batchTags}
+            onTagsChange={setBatchTags}
+          />
 
           <div className="batch-grid">
             <div className="field">

@@ -9921,7 +9921,54 @@ img {
   color: var(--ink);
 }
 
+.batch-meta-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: #fbf8f1;
+}
+
+.batch-meta-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.batch-meta-head svg {
+  color: var(--forest);
+  flex-shrink: 0;
+}
+
+.batch-meta-head span {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.batch-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.batch-meta-grid .field {
+  margin: 0;
+}
+
+.batch-meta-bar .chip-wrap {
+  gap: 6px;
+}
+
 @media (max-width: 720px) {
+  .batch-meta-grid {
+    grid-template-columns: 1fr;
+  }
   .quick-tools-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

@@ -32,6 +32,7 @@ import {
 } from '../lib/fileImport'
 import { truncate } from '../lib/utils'
 import { useApp, type NewWrongInput } from '../state/AppContext'
+import BatchMetaBar from './BatchMetaBar'
 import ImageCropper from './ImageCropper'
 
 interface FileImportPanelProps {
@@ -58,6 +59,8 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
   const [zoomId, setZoomId] = useState<string | null>(null)
   const [cropBeforeOcr, setCropBeforeOcr] = useState(false)
   const [croppingFile, setCroppingFile] = useState<File | null>(null)
+  const [batchSource, setBatchSource] = useState('')
+  const [batchTags, setBatchTags] = useState<string[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
   const busyRef = useRef(false)
   /** 最近一次导入的原始图片文件，用于「重新识别」和「裁剪/旋转重识别」 */
@@ -222,7 +225,8 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
         correctAnswer: draft.correctAnswer.trim(),
         errorReasons: draft.errorReasons,
         difficulty: draft.difficulty,
-        source: draft.source,
+        source: batchSource.trim() || draft.source,
+        tags: batchTags.length ? batchTags : undefined,
         analysis: draft.analysis?.trim() || undefined,
         imageDataUrl: draft.imageDataUrl,
       }
@@ -389,6 +393,14 @@ export default function FileImportPanel({ stage, onClose, onImported }: FileImpo
               <Sparkles size={13} /> 已按当前学段（{stageLabel(stage)}{stage === 'senior' ? ` · ${REGION.label}` : ''}）自动匹配学科和考点
             </span>
           </div>
+
+          <BatchMetaBar
+            idPrefix="file"
+            source={batchSource}
+            onSourceChange={setBatchSource}
+            tags={batchTags}
+            onTagsChange={setBatchTags}
+          />
 
           <div className="file-drafts">
             {drafts.map((draft, index) => {

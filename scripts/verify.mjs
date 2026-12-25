@@ -216,6 +216,8 @@ try {
   await page.waitForSelector('.import-tabs')
   await page.getByRole('tab', { name: /批量粘贴/ }).click()
   await page.getByRole('button', { name: /填入示例|先用示例/ }).first().click()
+  await page.locator('#batch-source').fill('高一期中卷')
+  await page.locator('.batch-meta-bar .chip', { hasText: '#期中' }).click()
   await page.waitForTimeout(400)
   await page.screenshot({ path: path.join(shots, '06-import-batch.png'), fullPage: false })
   const batchBtn = page.getByRole('button', { name: /导入 \d+ 道错题/ })
@@ -226,7 +228,8 @@ try {
     await page.waitForTimeout(700)
   }
   const s2 = await state(page)
-  log('batch import saved 4 subjects', s2.wrongs.length === beforeBatch + 4 && s2.wrongs.some((w) => w.kpId === 'sphy-kinematics' && w.correctAnswer === '6'), `before=${beforeBatch} after=${s2.wrongs.length} btn="${batchLabel}"`)
+  const batchAdded = s2.wrongs.filter((w) => w.source === '高一期中卷' && w.tags?.includes('期中'))
+  log('batch import saved 4 subjects with unified source & tag', s2.wrongs.length === beforeBatch + 4 && batchAdded.length === 4 && s2.wrongs.some((w) => w.kpId === 'sphy-kinematics' && w.correctAnswer === '6'), `before=${beforeBatch} after=${s2.wrongs.length} tagged=${batchAdded.length} btn="${batchLabel}"`)
   await page.screenshot({ path: path.join(shots, '07-after-batch-import.png') })
 
   // 5b. Dedupe detection (single + batch skip)
